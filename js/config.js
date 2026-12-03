@@ -21,6 +21,9 @@ export const C = {
   THROW_MAX: 24,
   BASE_R: 1.6,           // how close to the base you must be to place a stone
   PICK_R: 1.6,           // how close to a stone you must be to grab it
+  PLACE_TIME: 1.5,       // seconds to set the bottom stone on the base; each stone higher takes PLACE_STEP longer
+  PLACE_STEP: 0.1,       // (a taller stack needs steadier hands: the top stone takes 2.1 s)
+  PLACE_MULT: 0.4,       // speed multiplier while setting a stone down (careful steps, no running laps round the stack)
   STACK_BLOCK_R: 0.6,    // players cannot walk through the stack
   SCRAMBLE_TIME: 160,
   CALL_TIME: 2.5,        // seconds a call for the ball stays active
@@ -128,6 +131,12 @@ export function stackY(i) {
   for (let k = 0; k < i; k++) y += STONES[k].hh * 2;
   return y + STONES[i].hh;
 }
+
+// Seconds needed to set stone i on the stack.
+export const placeTime = (i) => C.PLACE_TIME + C.PLACE_STEP * i;
+
+// Is a player standing close enough to the stack to set a stone on it?
+export const inBase = (p) => Math.hypot(p.x, p.z) <= C.BASE_R;
 
 export function clampToField(p) {
   if (p.x > C.FIELD_X) p.x = C.FIELD_X; else if (p.x < -C.FIELD_X) p.x = -C.FIELD_X;

@@ -1,6 +1,6 @@
 // Start-up, menu flow and the main loop.
 import * as THREE from '../vendor/three.module.min.js';
-import { C, TEAMS, stepLocal, aimDir } from './config.js';
+import { C, TEAMS, stepLocal, aimDir, inBase } from './config.js';
 import { buildWorld } from './world.js';
 import { View, P } from './view.js';
 import { Input } from './input.js';
@@ -345,6 +345,13 @@ function doAction(a) {
   if (sim) sim.action(myId, a);
   else if (guestNet) guestNet.send(Object.assign({ t: 'a' }, a));
 }
+// a soft tick at each quarter of the place timer (louder for the one placing)
+let placeQ = 0;
+function placeTicks() {
+  const q = snap.ph === 'scramble' && snap.pi >= 0 ? Math.min(3, Math.floor(snap.pf * 4)) : 0;
+  if (q > placeQ) sfx.placeTick(snap.pi === myId ? 1 : 0.3);
+  placeQ = q;
+}
 function controlLocal(dt) {
   const inp = input.read();
   const row = snap.p.find((r) => r[P.ID] === myId);
@@ -357,7 +364,9 @@ function controlLocal(dt) {
   const alive = !!(row[P.FLAGS] & 1);
   const ph = snap.ph;
   const hasBall = snap.b[3] === myId;
-  const mult = hasBall && ph === 'scramble' ? C.BALL_MULT : row[P.CARRY] >= 0 ? C.STONE_MULT : 1;
+  // setting the stack's next stone down: careful small steps while inside the base circle
+  const placing = ph === 'scramble' && row[P.CARRY] >= 0 && row[P.CARRY] === snap.pc && inBase(me);
+  const mult = hasBall && ph === 'scramble' ? C.BALL_MULT : placing ? C.PLACE_MULT : row[P.CARRY] >= 0 ? C.STONE_MULT : 1;
   stepLocal(me, inp.mx, inp.my, inp.jump, dt, {
     mult, frozen: !alive || ph === 'lobby' || ph === 'matchEnd', zone: ph === 'throw' && snap.th === myId,
     line: ph === 'throw' ? (row[P.TEAM] === snap.at ? 'attack' : 'defend') : null,
@@ -393,7 +402,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; time += dt;
 
-  if (mode !== 'menu' && snap) controlLocal(dt); else input.read();
+  if (mode !== 'menu' && snap) { controlLocal(dt); placeTicks(); } else input.read();
 
   if (sim) {
     if (mode !== 'menu' && myId >= 0) sim.setHumanState(myId, me);

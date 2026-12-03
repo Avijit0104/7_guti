@@ -1,7 +1,7 @@
 // Draws the game state: players, ball, stones, markers, effects, and drives the camera (TPP / FPP).
 // It only reads snapshots; it never changes the game.
 import * as THREE from '../vendor/three.module.min.js';
-import { C, STONES, TEAMS, handPos } from './config.js';
+import { C, STONES, TEAMS, handPos, stackY, placeTime } from './config.js';
 import { Human } from './character.js';
 import { RigHuman, riggedReady } from './rigged.js';
 import { Kid } from './kid.js';
@@ -84,6 +84,15 @@ export class View {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(C.BASE_R - 0.12, C.BASE_R, 48), this.ringMat);
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.04;
     scene.add(this.ring);
+    // place timer: a ring inside the base circle that fills while someone sets a stone down
+    const PSEG = this.placeSeg = 72;
+    this.placeTrack = new THREE.Mesh(new THREE.RingGeometry(C.BASE_R - 0.42, C.BASE_R - 0.18, PSEG),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+    this.placeFillMat = new THREE.MeshBasicMaterial({ color: 0x6dff7a, transparent: true, opacity: 0.9, depthWrite: false });
+    this.placeFill = new THREE.Mesh(new THREE.RingGeometry(C.BASE_R - 0.42, C.BASE_R - 0.18, PSEG, 1, Math.PI / 2, Math.PI * 2), this.placeFillMat);
+    for (const m of [this.placeTrack, this.placeFill]) { m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.visible = false; m.renderOrder = 2; scene.add(m); }
+    this.placeFill.position.y = 0.05;
+    this._stackQ = new THREE.Quaternion(); this._eul = new THREE.Euler(); this._top = new THREE.Vector3();
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
     this.arrow.rotation.x = Math.PI;
     scene.add(this.arrow);
@@ -200,10 +209,11 @@ export class View {
       d.px = d.x; d.pz = d.z;
       // the body turns to face where it runs, except while holding or throwing the ball (then it faces the aim)
       const aiming = B.b[3] === id || (h.throwT !== undefined && h.throwT < 0.6);
-      const faceTo = !aiming && (d.sp || 0) > 1.2 && d.moveYaw !== undefined ? d.moveYaw : d.yaw;
+      const settingStone = B.ph === 'scramble' && B.pi === id && (d.sp || 0) < 0.6; // kneels facing the stack
+      const faceTo = settingStone ? Math.atan2(d.x, d.z) : !aiming && (d.sp || 0) > 1.2 && d.moveYaw !== undefined ? d.moveYaw : d.yaw;
       d.fy = d.fy === undefined ? faceTo : lerpAngle(d.fy, faceTo, Math.min(1, dt * 12));
       h.group.rotation.y = d.fy;
-      h.update(dt, { speed: alive ? (d.sp || 0) : 0, mv: d.mv, air: d.y > 0.06, carry: b[P.CARRY] >= 0, ball: B.b[3] === id, alive, thr: b[P.THR], pitch: d.pitch });
+      h.update(dt, { speed: alive ? (d.sp || 0) : 0, mv: d.mv, air: d.y > 0.06, carry: b[P.CARRY] >= 0, place: B.ph === 'scramble' && B.pi === id, placeT: (B.pf || 0) * placeTime(Math.min(6, B.pc)), ball: B.b[3] === id, alive, thr: b[P.THR], pitch: d.pitch });
       if (id === ctx.myId && ctx.fpp && alive) h.group.visible = false;
       // name tags: not for yourself, and not when someone is right in front of the camera (they would fill the screen)
       h.label.visible = alive && id !== ctx.myId && this.camera.position.distanceToSquared(h.group.position) > 9;
@@ -238,6 +248,18 @@ export class View {
     }
     this.ballMat.emissiveIntensity = B.b[4] ? 0.55 + Math.sin(ctx.time * 20) * 0.25 : 0;
 
+    const meRowEarly = B.p.find((r) => r[P.ID] === ctx.myId);
+    // ---- place timer (interpolated so the ring fills smoothly between snapshots)
+    const placing = B.ph === 'scramble' && B.pi >= 0 ? B.pi : -1;
+    const pf = placing < 0 ? 0 : A.pi === B.pi && A.pf !== undefined ? lerp(A.pf, B.pf, Math.min(1, t)) : B.pf;
+    this.placeTrack.visible = this.placeFill.visible = placing >= 0;
+    if (placing >= 0) {
+      this.placeFill.geometry.setDrawRange(0, 6 * Math.round(pf * this.placeSeg));
+      const pr = B.p.find((r) => r[P.ID] === placing);
+      const foe = meRowEarly && pr && meRowEarly[P.TEAM] !== pr[P.TEAM];
+      this.placeFillMat.color.setHex(foe ? 0xff6a5c : 0x6dff7a);
+    }
+
     // ---- stones
     for (let i = 0; i < 7; i++) {
       const b = B.s[i], a = A.s[i], m = this.stones[i];
@@ -252,6 +274,14 @@ export class View {
           m.position.set(d.x - Math.sin(fy) * cf, d.y + cy, d.z - Math.cos(fy) * cf);
           m.rotation.set(0, fy, 0);
         }
+        // being set on the stack: after a moment the stone is lowered from the hands onto its place
+        if (b[8] === placing && i === B.pc) {
+          const ch = this.chars.get(b[8]);
+          if (ch && ch.h.handWorld && !(b[8] === ctx.myId && ctx.fpp)) ch.h.handWorld(m.position); // kneeling: it sits in the hands
+          const k = Math.max(0, Math.min(1, (pf - 0.15) / 0.85)), e = k * k * (3 - 2 * k);
+          m.position.lerp(this._top.set(0, stackY(i), 0), e);
+          m.quaternion.slerp(this._stackQ.setFromEuler(this._eul.set(0, i * 0.9, 0)), e);
+        }
       } else if (a[7] === 2 || t >= 1) {
         m.position.set(b[0], b[1], b[2]); m.quaternion.set(b[3], b[4], b[5], b[6]);
       } else {
@@ -265,10 +295,12 @@ export class View {
     const meRow = B.p.find((r) => r[P.ID] === ctx.myId);
     const iAttack = meRow && meRow[P.TEAM] === B.at;
     const scr = B.ph === 'scramble';
-    const next = B.pc < 7 ? B.s[B.pc] : null;
-    this.arrow.visible = !!(scr && iAttack && next && next[7] === 1);
+    // the arrow marks the next stone still lying on the ground (the one after, if a team-mate has the needed one)
+    let ni = B.pc;
+    while (ni < 7 && B.s[ni][7] !== 1) ni++;
+    this.arrow.visible = !!(scr && iAttack && ni < 7 && !(meRow && meRow[P.CARRY] === B.pc));
     if (this.arrow.visible) {
-      const m = this.stones[B.pc];
+      const m = this.stones[ni];
       this.arrow.position.set(m.position.x, m.position.y + 0.75 + Math.sin(ctx.time * 5) * 0.12, m.position.z);
       this.arrow.rotation.y = ctx.time * 2.5;
     }

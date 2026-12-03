@@ -1,7 +1,7 @@
 // The authoritative game. Runs on the host only (solo play = host with no guests).
 // No DOM and no three.js in here, so it can also be run headless in Node for testing.
 import * as CANNON from '../vendor/cannon-es.js';
-import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, stonesKnocked, rebuildPoints, DEFEND_POINTS, r2, r3 } from './config.js';
+import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, rebuildPoints, DEFEND_POINTS, r2, r3 } from './config.js';
 import { updateBots } from './bots.js';
 
 // Bots never take character 0 (Kanu): she is only for human players.
@@ -27,6 +27,7 @@ export class Sim {
     this.thrower = -1;
     this.throwQueue = [];
     this.placed = 0;
+    this.placerId = this._placeFor = -1; this.placeP = 0; // who is setting the next stone on the stack, and how far along (0..1)
     this.ballInFlight = false;
     this.flightT = 0;
     this.hitPending = false;
@@ -273,8 +274,9 @@ export class Sim {
     if (this.phase !== 'scramble' || p.team !== this.attackTeam || !p.alive) return;
     if (p.cd > 0) return; // ignore a second tap right after picking up / dropping
     if (p.carry >= 0) {
-      if (p.carry === this.placed && Math.hypot(p.x, p.z) <= C.BASE_R) this.placeStone(p);
-      else { this.dropStone(p); p.cd = 0.4; }
+      // in the base circle with the right stone the stone is being set down: GRAB does nothing there
+      if (p.carry === this.placed && inBase(p)) return;
+      this.dropStone(p); p.cd = 0.4;
       return;
     }
     if (this.scrambleT < 0.6) return;
@@ -309,10 +311,11 @@ export class Sim {
     this._stoneLoose(i, x, 0.6, z);
   }
 
+  // Called when the place timer fills (see _placing).
   placeStone(p) {
     const i = p.carry;
-    if (i !== this.placed || p.cd > 0) return;
-    p.cd = 0.5;
+    if (i !== this.placed) return;
+    p.cd = 0.3;
     p.carry = -1;
     this._stoneStatic(i, 'placed');
     this.placed++;
@@ -330,6 +333,7 @@ export class Sim {
     this.round++;
     this._resetStones();
     this.hitPending = false; this.ballInFlight = false; this.knocked = 0;
+    this.placerId = this._placeFor = -1; this.placeP = 0;
     const n = this.teamSize;
     let a = 0, d = 0;
     for (const p of this.players) {
@@ -481,10 +485,25 @@ export class Sim {
       }
     }
 
-    if (this.phase === 'scramble') this._scrambleChecks();
+    if (this.phase === 'scramble') this._scrambleChecks(dt);
   }
 
-  _scrambleChecks() {
+  // Setting a stone on the stack takes time. Whoever carries the stone the stack needs next must stay in
+  // the base circle until the timer fills (longer for higher stones). Stepping out drains the progress
+  // (twice as fast as it builds), and being hit drops the stone, so the timer starts again from zero.
+  _placing(dt) {
+    const need = this.placed, st = need < 7 ? this.stones[need] : null;
+    const p = st && st.state === 'carried' ? this.players[st.carrier] : null;
+    if (!p || !p.alive || p.carry !== need) { this._placeFor = this.placerId = -1; this.placeP = 0; return; }
+    if (p.id !== this._placeFor) { this._placeFor = p.id; this.placeP = 0; } // the stone changed hands
+    const T = placeTime(need);
+    if (inBase(p)) this.placeP += dt / T;
+    else this.placeP = Math.max(0, this.placeP - 2 * dt / T);
+    if (this.placeP >= 1) { this.placeStone(p); this._placeFor = -1; this.placeP = 0; }
+    this.placerId = this.placeP > 0 ? p.id : -1; // only counts as placing once the timer is running
+  }
+
+  _scrambleChecks(dt) {
     const ball = this.ball, bb = ball.body, bp = bb.position;
     if (ball.holder < 0) {
       // 1) does a live ball hit an attacker?
@@ -527,10 +546,7 @@ export class Sim {
       }
     }
 
-    // humans place automatically when they walk the right stone into the base circle
-    for (const p of this.players) {
-      if (!p.bot && p.alive && p.carry >= 0 && p.carry === this.placed && Math.hypot(p.x, p.z) <= C.BASE_R - 0.15) this.placeStone(p);
-    }
+    this._placing(dt);
 
     const defTeam = this.attackTeam ^ 1;
     if (this.placed >= 7) this._endRound(this.attackTeam, 'built');
@@ -545,6 +561,7 @@ export class Sim {
       t: 's', n: ++this.seq, ph: this.phase, at: this.attackTeam, sc: this.scores, rd: this.round,
       tm: Math.max(0, Math.ceil(this.phase === 'roundEnd' ? this.phaseT : this.timer)), th: this.thrower, pc: this.placed,
       fl: this.ballInFlight ? 1 : 0, lw: this.lastWinner, ts: this.teamSize, kn: this.knocked,
+      pi: this.placerId, pf: r3(this.placeP),
       p: this.players.map((p) => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), r2(p.mv),
         (p.alive ? 1 : 0) | (p.bot ? 2 : 0) | (this.time - p.callT < C.CALL_TIME ? 4 : 0), p.carry, p.thr, p.tp, p.name, p.char]),
       b: [r2(b.position.x), r2(b.position.y), r2(b.position.z), this.ball.holder, this.ball.live ? 1 : 0],

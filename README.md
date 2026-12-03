@@ -25,6 +25,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
      - Hard, low hits send all 7 stones flying across the field.
 3. **Scramble Phase (120s)**:
    - **Attackers' Goal**: Rush into the field, pick up the scattered stones, and rebuild the tower in the correct order (largest first).
+   - **Setting a stone takes time**: walking into the base circle is not enough. The carrier must stay in the circle while the place timer fills: 1.5 s for the bottom stone, 0.1 s more for each stone higher (2.1 s for the top one). They kneel down to set it, and the ring around the stack fills up for everyone to see. Stepping out drains the timer (twice as fast as it fills); getting hit drops the stone and the next try starts from zero.
    - **Defenders' Goal**: Retrieve the ball and eliminate attacking players by hitting them directly with throws before the tower is completed.
    - Attackers can hide behind obstacles (haystacks, trees, wells, clay pots) to dodge incoming throws.
 4. **Scoring & Victory**:

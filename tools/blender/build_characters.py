@@ -769,7 +769,8 @@ def build_anims():
         if o.type == 'MESH':
             bpy.data.objects.remove(o, do_unlink=True)
     keep = {'Idle_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Start', 'Death01', 'Spell_Simple_Shoot',
-            'Spell_Simple_Idle_Loop', 'Punch_Cross', 'PickUp_Table', 'Push_Loop', 'Idle_Torch_Loop', 'Hit_Chest', 'Dance_Loop', 'Interact'}
+            'Spell_Simple_Idle_Loop', 'Punch_Cross', 'PickUp_Table', 'Push_Loop', 'Idle_Torch_Loop', 'Hit_Chest', 'Dance_Loop', 'Interact',
+            'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Fixing_Kneeling'}  # crouch / kneel: setting a stone on the stack
     arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
     arm.animation_data_create()
     for a in list(bpy.data.actions):

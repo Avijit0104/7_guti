@@ -1,14 +1,13 @@
 // Bot brains. Runs on the host inside Sim.tick().
-import { C, OBSTACLES, lineBlocked, handPos } from './config.js';
+import { C, OBSTACLES, lineBlocked, handPos, inBase } from './config.js';
 
 const BOT_SPEED = 0.93;
 const BOT_PICK_TIME = 0.7;  // seconds a bot needs to pick a stone up
-const BOT_PLACE_TIME = 0.9; // seconds a bot needs to set a stone on the stack
 const BOT_AIM = 0.105; // radians of sideways error on the opening throw
 // Defender bot skill per team size (fewer attackers = more forgiving), tuned with tools/simtest.js
-const DEF_AIM = { 2: 0.42, 3: 0.28, 4: 0.17, 5: 0.12, 6: 0.09, 7: 0.07 };   // radians of sideways error when throwing at a runner
+const DEF_AIM = { 2: 0.5, 3: 0.38, 4: 0.29, 5: 0.28, 6: 0.3, 7: 0.32 };   // radians of sideways error when throwing at a runner
 const DEF_RANGE = 7;       // defenders throw when this close
-const DEF_WAIT = { 2: 1.8, 3: 1.2, 4: 0.8, 5: 0.5, 6: 0.3, 7: 0.2 };  // seconds holding the ball before throwing (plus a random extra)
+const DEF_WAIT = { 2: 2.0, 3: 1.5, 4: 1.35, 5: 1.4, 6: 1.55, 7: 1.7 };  // seconds holding the ball before throwing (plus a random extra)
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 
 function yawTo(dx, dz) { return Math.atan2(-dx, -dz); }
@@ -75,6 +74,15 @@ function separate(sim) {
 
 const clear0 = (p, t) => !lineBlocked(p.x, p.z, t.x, t.z);
 
+// A defender who could hit someone standing at the stack: the ball holder when near with a clear line,
+// or (loose ball) the ball itself when it lies close to the stack.
+const THREAT_R = 9;
+function baseThreat(sim, holder) {
+  if (holder) return Math.hypot(holder.x, holder.z) < THREAT_R && !lineBlocked(holder.x, holder.z, 0, 0) ? holder : null;
+  const bp = sim.ball.body.position;
+  return Math.hypot(bp.x, bp.z) < 4.5 ? bp : null;
+}
+
 export function updateBots(sim, dt) {
   const ph = sim.phase;
   if (ph !== 'lobby') separate(sim);
@@ -133,8 +141,15 @@ function attackers(sim, dt) {
     const weave = danger < 10 ? 0.75 : 0.25;
     if (p.carry >= 0) {
       if (p.carry === need) {
-        const d = moveTo(p, 0, 0, dt, C.STONE_MULT, 0.9, Math.hypot(p.x, p.z) > 3 ? weave : 0, sim.time);
-        if (d <= C.BASE_R - 0.2 && p.cd <= 0) { sim.placeStone(p); p.cd = BOT_PLACE_TIME; }
+        // Setting the stone down takes time standing still, so wait just outside the circle while a
+        // defender with the ball is close and has a clear shot; go in once it is safe (or almost done).
+        const threat = baseThreat(sim, holder);
+        const committed = sim.placerId === p.id && sim.placeP > 0.55;
+        if (threat && !committed) {
+          const a = Math.atan2(p.x - threat.x, p.z - threat.z) + Math.sin(sim.time * 1.3 + p.id) * 0.9;
+          moveTo(p, Math.sin(a) * 3.6, Math.cos(a) * 3.6, dt, C.STONE_MULT, 0.3, weave, sim.time);
+        } else if (inBase(p) && Math.hypot(p.x, p.z) < C.BASE_R - 0.25) { p.mv = 0; turn(p, yawTo(-p.x, -p.z), dt, 8); }
+        else moveTo(p, 0, 0, dt, inBase(p) ? C.PLACE_MULT : C.STONE_MULT, 0.9, Math.hypot(p.x, p.z) > 3 ? weave : 0, sim.time);
       } else {
         // wait near the base, keep moving so we are harder to hit
         const a = p.id * 1.7 + sim.time * 0.9;
@@ -194,6 +209,7 @@ function defenders(sim, dt) {
       for (const t of targets) {
         let d = Math.hypot(t.x - p.x, t.z - p.z);
         if (t.carry === sim.placed) d -= 3;
+        if (t.id === sim.placerId) d -= 1.5; // someone setting a stone down is a still target
         if (d < td) { td = d; tgt = t; }
       }
       if (!tgt) { p.mv = 0; slot++; continue; }

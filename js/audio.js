@@ -45,6 +45,7 @@ export const sfx = {
   bounce(v = 0.5) { tone(170, 0.09, 'sine', 0.12 + v * 0.25, -90); },
   scatter() { for (let i = 0; i < 6; i++) noise(0.07, 1800 + Math.random() * 2600, 4, 0.5, i * 0.045 + Math.random() * 0.03); tone(120, 0.2, 'triangle', 0.4, -60); },
   pick() { noise(0.05, 2600, 5, 0.3); },
+  placeTick(v = 1) { tone(700 + v * 500, 0.06, 'triangle', 0.08 + v * 0.1, 80); },
   place() { noise(0.06, 2100, 6, 0.5); tone(620, 0.1, 'triangle', 0.2, 200, 0.03); },
   out() { tone(220, 0.25, 'sawtooth', 0.22, -150); noise(0.15, 500, 1, 0.4); },
   catch() { noise(0.05, 900, 2, 0.3); },

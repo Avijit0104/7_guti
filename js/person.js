@@ -10,7 +10,7 @@ import { addTeamGlow, makeGroundGlow } from './glow.js';
 import { CAST } from './cast.js';
 
 const CLIPS = { idle: 'Idle_Loop', run: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', jump: 'Jump_Loop', death: 'Death01', throw: 'Spell_Simple_Shoot',
-  carry: 'Push_Loop', ball: 'Idle_Torch_Loop' };
+  carry: 'Push_Loop', ball: 'Idle_Torch_Loop', crouchWalk: 'Crouch_Fwd_Loop', kneel: 'Fixing_Kneeling' };
 const LOWER = /^(root|pelvis|thigh|calf|foot|ball)/;
 const THROW_SPEED = 1.6;
 const SKIN_BRIGHT = 1.8; // how much lighter than the raw texture skin is drawn (fair complexions)
@@ -117,6 +117,7 @@ export class Person {
         if (k === 'death' || k === 'throw') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
         a.play(); a.setEffectiveWeight(0);
       }
+      if (k === 'kneel') for (const a of [L, U]) a.setEffectiveTimeScale(0); // driven by the place timer, see update()
       this.act[k] = { L, U, wL: 0, wU: 0 };
     }
     this.act.idle.wL = this.act.idle.wU = 1;
@@ -163,12 +164,18 @@ export class Person {
     const k = 1 - Math.exp(-12 * dt);
     // ground speed decides the gait: idle, jog, or a full sprint (the game's top speed is a sprint, 6.2 m/s)
     const sp = s.speed !== undefined ? s.speed : s.mv * 6.2;
-    const loco = s.air ? 'jump' : sp > 0.6 ? (sp > 4.3 ? 'sprint' : 'run') : 'idle';
+    // setting a stone on the stack: kneel down and set it (crouch-walk if still shuffling about). The kneel
+    // clip follows the place timer: about a second to get down, then the hands work at the stack.
+    const kneel = !!s.place && sp < 0.6 && !s.air;
+    const loco = s.air ? 'jump' : s.place ? (kneel ? 'kneel' : 'crouchWalk') : sp > 0.6 ? (sp > 4.3 ? 'sprint' : 'run') : 'idle';
     const throwing = this.throwT < this.throwDur;
-    const over = throwing ? 'throw' : s.ball ? 'ball' : s.carry ? 'carry' : null;
+    const over = throwing ? 'throw' : kneel ? 'kneel' : s.ball ? 'ball' : s.carry ? 'carry' : null;
+    if (kneel) A.kneel.L.time = A.kneel.U.time = Math.min(3.9, s.placeT || 0);
+    // a saree cannot fold round kneeling legs: saree wearers stay on their feet and bend over instead
+    const lo = loco === 'kneel' && this.stride < 1 ? 'idle' : loco;
     for (const key in A) {
       const a = A[key];
-      const tL = key === loco ? 1 : 0;
+      const tL = key === lo ? 1 : 0;
       const tU = over ? (key === over ? 1 : 0) : tL;
       a.wL += (tL - a.wL) * k;
       a.wU += (tU - a.wU) * (over === 'throw' ? Math.min(1, k * 3) : k);

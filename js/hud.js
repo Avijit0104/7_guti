@@ -1,5 +1,5 @@
 // Everything drawn with HTML on top of the 3D view: score, timer, hints, banners, lobby and result screens.
-import { TEAMS } from './config.js';
+import { TEAMS, placeTime, inBase } from './config.js';
 import { P } from './view.js';
 import { CHARACTER_NAMES } from './cast.js';
 
@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Hud {
   constructor() {
     this.el = {
-      hud: $('hud'), scA: $('scA'), scB: $('scB'), timer: $('timer'), pips: [...$('pips').children], role: $('role'),
+      hud: $('hud'), scA: $('scA'), scB: $('scB'), timer: $('timer'), pips: [...$('pips').children], role: $('role'), placeBar: $('placeBar'), placeTxt: $('placeTxt'), placeFill: $('placeFill'),
       banner: $('banner'), feed: $('feed'), charge: $('charge'), fill: $('chargeFill'), cross: $('cross'),
       bThrow: $('btnThrow'), bAct: $('btnAct'), bCall: $('btnCall'), bCam: $('btnCam'), sides: [...document.querySelectorAll('#top .side')],
       menu: $('menu'), lobby: $('lobby'), result: $('result'), lobA: $('lobA'), lobB: $('lobB'),
@@ -87,6 +87,7 @@ export class Hud {
     this._set('pc', snap.ph === 'scramble' || snap.ph === 'roundEnd' ? snap.pc : 0, (v) => e.pips.forEach((p, i) => p.classList.toggle('on', i < v)));
 
     let role = '';
+    const placer = snap.ph === 'scramble' && snap.pi >= 0 ? snap.p.find((r) => r[P.ID] === snap.pi) : null;
     const hasBall = !!me && snap.b[3] === myId;
     const alive = !!me && !!(me[P.FLAGS] & 1);
     const attack = !!me && me[P.TEAM] === snap.at;
@@ -95,12 +96,16 @@ export class Hud {
         if (snap.th === myId) role = hasBall ? 'Your throw! Harder hit = more stones down = more points' : 'Good throw?';
         else role = attack ? 'Team-mate throwing: stay behind the throw line until the stack is hit' : 'Stay behind your line until the stack is hit, then get the ball';
       } else if (snap.ph === 'scramble') {
-        if (!alive) role = 'You are out — watching your team';
+        if (alive && !attack && !hasBall && placer && snap.b[3] < 0) role = `${placer[P.NAME]} is setting stone ${snap.pc + 1} down — get the ball!`;
+        else if (!alive) role = 'You are out — watching your team';
         else if (attack) {
           const c = me[P.CARRY];
-          if (c < 0) role = `Grab stone ${snap.pc + 1} (yellow arrow) — dodge the ball!`;
-          else if (c === snap.pc) role = `Run stone ${c + 1} into the base circle!`;
+          if (c < 0 && placer && snap.pc < 6) role = `${placer[P.NAME]} is setting stone ${snap.pc + 1} — bring stone ${snap.pc + 2} next!`;
+          else if (c < 0) role = `Grab stone ${snap.pc + 1} (yellow arrow) — dodge the ball!`;
+          else if (c === snap.pc) role = snap.pi === myId ? `Setting stone ${c + 1} down — stay in the circle!` : `Bring stone ${c + 1} into the base circle and stay there`;
           else role = `You hold stone ${c + 1}, but stone ${snap.pc + 1} goes first — GRAB drops it`;
+        } else if (hasBall && placer) {
+          role = `${placer[P.NAME]} is setting a stone down — hit them!`;
         } else if (hasBall) {
           const caller = snap.p.find((r) => r[P.ID] !== myId && r[P.TEAM] === me[P.TEAM] && (r[P.FLAGS] & 5) === 5);
           role = caller ? `${caller[P.NAME]} is calling for the ball — pass or throw!` : 'You have the ball — throw it at an attacker!';
@@ -109,12 +114,31 @@ export class Hud {
     }
     this._set('role', role, (v) => { e.role.textContent = v; });
 
+    // place timer: who is setting which stone down, and how far along
+    const pk = placer ? `${placer[P.ID]}|${snap.pc}|${me && me[P.TEAM] !== snap.at ? 1 : 0}` : '';
+    this._set('placeBar', pk, () => {
+      e.placeBar.classList.toggle('on', !!placer);
+      if (!placer) return;
+      e.placeBar.classList.toggle('mine', placer[P.ID] === myId);
+      e.placeBar.classList.toggle('foe', !!me && me[P.TEAM] !== snap.at);
+    });
+    if (placer) {
+      const left = Math.max(0, (1 - snap.pf) * placeTime(snap.pc));
+      const who = placer[P.ID] === myId ? 'You' : placer[P.NAME];
+      this._set('placeTxt', `${who}|${snap.pc}|${left.toFixed(1)}`, () => { e.placeTxt.textContent = `${who}: stone ${snap.pc + 1} · ${left.toFixed(1)}s`; });
+      e.placeFill.style.width = Math.round(snap.pf * 100) + '%';
+    }
+
     const holderRow = snap.b[3] >= 0 ? snap.p.find((r) => r[P.ID] === snap.b[3]) : null;
     const canCall = alive && !attack && snap.ph === 'scramble' && !!holderRow && holderRow[P.ID] !== myId && holderRow[P.TEAM] === me[P.TEAM];
     this._set('callBtn', canCall ? ((me[P.FLAGS] & 4) ? 2 : 1) : 0, (v) => { e.bCall.classList.toggle('hidden-btn', v === 0); e.bCall.classList.toggle('called', v === 2); });
     this._set('throwBtn', hasBall ? (st.charging ? 2 : 1) : 0, (v) => { e.bThrow.classList.toggle('off', v === 0); e.bThrow.classList.toggle('hot', v > 0); });
     const canAct = alive && attack && snap.ph === 'scramble';
-    this._set('actBtn', canAct ? (me[P.CARRY] >= 0 ? 2 : 1) : 0, (v) => { e.bAct.classList.toggle('off', v === 0); e.bAct.classList.toggle('go', v === 1); e.bAct.textContent = v === 2 ? 'DROP' : 'GRAB'; });
+    // in the base circle with the needed stone the button does nothing (the stone is being set down)
+    const setting = canAct && me[P.CARRY] === snap.pc && inBase({ x: me[P.X], z: me[P.Z] });
+    this._set('actBtn', setting ? 3 : canAct ? (me[P.CARRY] >= 0 ? 2 : 1) : 0, (v) => {
+      e.bAct.classList.toggle('off', v === 0 || v === 3); e.bAct.classList.toggle('go', v === 1); e.bAct.textContent = v === 3 ? 'SET…' : v === 2 ? 'DROP' : 'GRAB';
+    });
     this._set('cam', st.fpp, (v) => { e.bCam.textContent = v ? 'FPP' : 'TPP'; });
     this._set('chg', st.charging, (v) => e.charge.classList.toggle('on', v));
     if (st.charging) e.fill.style.width = Math.round(st.charge * 100) + '%';
