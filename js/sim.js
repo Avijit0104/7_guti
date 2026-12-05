@@ -1,7 +1,7 @@
 // The authoritative game. Runs on the host only (solo play = host with no guests).
 // No DOM and no three.js in here, so it can also be run headless in Node for testing.
 import * as CANNON from '../vendor/cannon-es.js';
-import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, rebuildPoints, DEFEND_POINTS, r2, r3 } from './config.js';
+import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, roundPoints, r2, r3 } from './config.js';
 import { updateBots } from './bots.js';
 
 // Bots never take character 0 (Kanu): she is only for human players.
@@ -403,7 +403,7 @@ export class Sim {
   }
 
   _endRound(winner, why) {
-    const pts = winner < 0 ? 0 : why === 'built' ? rebuildPoints(this.knocked) : DEFEND_POINTS;
+    const pts = winner < 0 ? 0 : roundPoints(this.knocked); // same table for both teams
     if (winner >= 0) this.scores[winner] += pts;
     this.lastWinner = winner;
     this.phase = 'roundEnd'; this.phaseT = C.ROUND_END_TIME; this.thrower = -1;

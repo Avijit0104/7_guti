@@ -111,13 +111,14 @@ export function lineBlocked(ax, az, bx, bz, pad = 0.15) {
   return false;
 }
 
-// How many stones a hit at this speed knocks off (1..7), and the points a rebuild of that many is worth.
+// How many stones a hit at this speed knocks off (1..7), and the points a round with that many down is worth.
 export function stonesKnocked(speed) {
   const e = Math.max(0, Math.min(1, (speed - C.BREAK_MIN_V) / (C.BREAK_MAX_V - C.BREAK_MIN_V)));
   return 1 + Math.round(e * 6);
 }
-export const rebuildPoints = (knocked) => (knocked >= 7 ? 3 : knocked >= 4 ? 2 : 1);
-export const DEFEND_POINTS = 2;
+// 1-2 stones: 1 point, 3-4: 2, 5-6: 3, all 7: 4. The same goes to whichever team wins the round:
+// the attackers for rebuilding, or the defenders for putting every attacker out (or running the clock down).
+export const roundPoints = (knocked) => (knocked >= 7 ? 4 : Math.ceil(Math.max(1, knocked) / 2));
 
 // 7 stones, index 0 is the largest (bottom of the stack).
 export const STONES = Array.from({ length: 7 }, (_, i) => ({

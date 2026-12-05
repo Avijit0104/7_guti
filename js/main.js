@@ -1,6 +1,6 @@
 // Start-up, menu flow and the main loop.
 import * as THREE from '../vendor/three.module.min.js';
-import { C, TEAMS, stepLocal, aimDir, inBase } from './config.js';
+import { C, TEAMS, stepLocal, aimDir, inBase, roundPoints } from './config.js';
 import { buildWorld } from './world.js';
 import { View, P } from './view.js';
 import { Input } from './input.js';
@@ -127,7 +127,8 @@ function handleEvent(e) {
       sfx.scatter();
       const att = teamOf(myId) === (snap ? snap.at : 0);
       const head = e.n >= 7 ? 'Smashed! All 7 stones down' : e.n === 1 ? 'Soft hit — 1 stone down' : `${e.n} stones down`;
-      hud.banner(`${head}<small>${att ? 'Rebuild it — biggest stone first' : 'Get the ball and hit the runners'}</small>`, 2.6);
+      const pts = roundPoints(e.n), worth = pts + (pts === 1 ? ' point' : ' points');
+      hud.banner(`${head}<small>${att ? `Rebuild it for ${worth} — biggest stone first` : `Hit every runner for ${worth}`}</small>`, 2.6);
       break;
     }
     case 'pick': sfx.pick(); break;

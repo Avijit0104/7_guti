@@ -29,11 +29,12 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
    - **Defenders' Goal**: Retrieve the ball and eliminate attacking players by hitting them directly with throws before the tower is completed.
    - Attackers can hide behind obstacles (haystacks, trees, wells, clay pots) to dodge incoming throws.
 4. **Scoring & Victory**:
-   - Rebuilding the stack awards points based on how many stones were knocked down:
-     - 1–3 stones: 1 point
-     - 4–6 stones: 2 points
-     - All 7 stones: 3 points
-   - Eliminating all attackers or letting the timer run out gives 2 points to the defending team.
+   - A round is worth points based on how many stones were knocked down:
+     - 1–2 stones: 1 point
+     - 3–4 stones: 2 points
+     - 5–6 stones: 3 points
+     - All 7 stones: 4 points
+   - The attackers win those points by rebuilding the stack. The defenders win the same points by eliminating every attacker (or if the timer runs out). Example: 2 stones knocked down → 1 point to whichever team wins the round.
    - First team to reach **7 points** wins the match!
 
 ---
