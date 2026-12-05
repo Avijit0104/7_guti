@@ -59,7 +59,8 @@ export class View {
     this.scene = scene; this.camera = camera;
     this.chars = new Map();
     this.A = null; this.B = null; this.direct = true;
-    this.shake = 0;
+    this.shake = 0; this.shakeAmp = 0.25;
+    this.hitStop = 0; // a split-second freeze of the picture when someone is hit
     this.disp = new Map(); // id -> displayed {x,y,z,yaw}
     this.markers = new Map(); // id -> 'PASS' sprite
     this._v = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion();
@@ -111,16 +112,38 @@ export class View {
     scene.add(this.land);
     this._m = new THREE.Matrix4();
 
+    // a soft round dot, so dust and sparks are not drawn as flat squares
+    const dc = document.createElement('canvas'); dc.width = dc.height = 64;
+    const dg = dc.getContext('2d'), grad = dg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.45, 'rgba(255,255,255,0.7)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    dg.fillStyle = grad; dg.fillRect(0, 0, 64, 64);
+    const dot = new THREE.CanvasTexture(dc);
     // dust particles
     const N = this.pN = 160;
     this.pPos = new Float32Array(N * 3); this.pVel = new Float32Array(N * 3); this.pLife = new Float32Array(N);
     for (let i = 0; i < N; i++) this.pPos[i * 3 + 1] = -50;
     const pg = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.BufferAttribute(this.pPos, 3));
-    this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xd8c09a, size: 0.42, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true }));
+    this.particles = new THREE.Points(pg, new THREE.PointsMaterial({ map: dot, color: 0xd8c09a, size: 0.5, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true }));
     this.particles.frustumCulled = false;
     scene.add(this.particles);
     this.pNext = 0;
+    // sparks
+    const SN = this.sN = 96;
+    this.sPos = new Float32Array(SN * 3); this.sVel = new Float32Array(SN * 3); this.sLife = new Float32Array(SN);
+    for (let i = 0; i < SN; i++) this.sPos[i * 3 + 1] = -50;
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
+    this.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ map: dot, color: 0xfff3c0, size: 0.2, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.sparks.frustumCulled = false;
+    scene.add(this.sparks);
+    this.sNext = 0;
+    // shock rings
+    this.rings = [0, 1, 2].map(() => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m);
+      return { m, t: 9, dur: 0.45, size: 1 };
+    });
   }
 
   push(snap, direct) {
@@ -141,10 +164,40 @@ export class View {
     }
   }
 
-  onEvent(e) {
-    if (e.k === 'scatter') { this.burst(0, 0.4, 0, 46, 4.2); this.shake = 0.35; }
-    else if (e.k === 'out') { const d = this.disp.get(e.id); if (d) this.burst(d.x, d.y + 1, d.z, 22, 2.4); }
-    else if (e.k === 'place') { this.burst(0, 0.3, 0, 10, 1.4); }
+  // hit feedback: dust, sparks, a shock ring on the ground, a camera shake and (for a hit) a tiny freeze
+  onEvent(e, myId = -1) {
+    if (e.k === 'scatter') {
+      const k = Math.min(1, (e.n || 1) / 7);
+      this.burst(0, 0.4, 0, 20 + Math.round(40 * k), 2.4 + 2.6 * k);
+      this.spark(0, 0.6, 0, 6 + Math.round(16 * k), 3 + 4 * k);
+      this.ringFx(0, 0, 1 + 3 * k, 0xfff1c4);
+      this.shake = 0.2 + 0.3 * k; this.shakeAmp = 0.12 + 0.25 * k;
+    } else if (e.k === 'out') {
+      const d = this.disp.get(e.id);
+      if (d) { this.burst(d.x, d.y + 1, d.z, 26, 2.6); this.spark(d.x, d.y + 1.1, d.z, 18, 4.5); this.ringFx(d.x, d.z, 2.2, 0xffffff); }
+      const close = d && this.camera.position.distanceTo(this._v.set(d.x, d.y + 1, d.z)) < 14;
+      if (e.id === myId || e.by === myId || close) { this.hitStop = 0.085; this.shake = e.id === myId ? 0.45 : 0.25; this.shakeAmp = e.id === myId ? 0.4 : 0.2; }
+    } else if (e.k === 'place') { this.burst(0, 0.3, 0, 12, 1.5); this.ringFx(0, 0, C.BASE_R, 0x6dff7a); }
+    else if (e.k === 'catch') { const d = this.disp.get(e.id); if (d) this.spark(d.x, d.y + 1.2, d.z, 8, 2); }
+    else if (e.k === 'pick') { const d = this.disp.get(e.id); if (d) this.burst(d.x, 0.15, d.z, 6, 1); }
+  }
+
+  // bright sparks that fly out fast and fade quickly
+  spark(x, y, z, n, speed) {
+    for (let i = 0; i < n; i++) {
+      const k = this.sNext = (this.sNext + 1) % this.sN;
+      const a = Math.random() * 6.283, el = (Math.random() - 0.3) * 1.6, s = speed * (0.5 + Math.random() * 0.5);
+      this.sPos[k * 3] = x; this.sPos[k * 3 + 1] = y; this.sPos[k * 3 + 2] = z;
+      this.sVel[k * 3] = Math.cos(a) * Math.cos(el) * s; this.sVel[k * 3 + 1] = Math.sin(el) * s + 1.5; this.sVel[k * 3 + 2] = Math.sin(a) * Math.cos(el) * s;
+      this.sLife[k] = 0.25 + Math.random() * 0.3;
+    }
+  }
+
+  // a ring on the ground that grows and fades (a shock wave)
+  ringFx(x, z, size, color) {
+    const f = this.rings.find((r) => r.t >= r.dur) || this.rings[0];
+    f.t = 0; f.dur = 0.45; f.size = size;
+    f.m.position.set(x, 0.06, z); f.m.material.color.setHex(color); f.m.visible = true;
   }
 
   // Throw away the current figures so they are rebuilt (used when the rigged models finish loading).
@@ -178,6 +231,7 @@ export class View {
   update(dt, ctx) {
     const A = this.A, B = this.B;
     if (!B) return;
+    if (this.hitStop > 0) { this.hitStop -= dt; return; } // hold the picture for a moment on a hit
     let t = 1;
     if (!this.direct) {
       const span = Math.max(16, B.rt - A.rt);
@@ -213,7 +267,10 @@ export class View {
       const faceTo = settingStone ? Math.atan2(d.x, d.z) : !aiming && (d.sp || 0) > 1.2 && d.moveYaw !== undefined ? d.moveYaw : d.yaw;
       d.fy = d.fy === undefined ? faceTo : lerpAngle(d.fy, faceTo, Math.min(1, dt * 12));
       h.group.rotation.y = d.fy;
-      h.update(dt, { speed: alive ? (d.sp || 0) : 0, mv: d.mv, air: d.y > 0.06, carry: b[P.CARRY] >= 0, place: B.ph === 'scramble' && B.pi === id, placeT: (B.pf || 0) * placeTime(Math.min(6, B.pc)), ball: B.b[3] === id, alive, thr: b[P.THR], pitch: d.pitch });
+      h.update(dt, { speed: alive ? (d.sp || 0) : 0, mv: d.mv, air: d.y > 0.06, carry: b[P.CARRY] >= 0, bench: !!(b[P.FLAGS] & 8),
+        // dancing: an emote, or the winning team celebrating at the end of a round
+        dance: alive && (!!(b[P.FLAGS] & 16) || (B.ph === 'roundEnd' && B.lw === b[P.TEAM])),
+        place: B.ph === 'scramble' && B.pi === id, placeT: (B.pf || 0) * placeTime(Math.min(6, B.pc)), ball: B.b[3] === id, alive, thr: b[P.THR], pitch: d.pitch });
       if (id === ctx.myId && ctx.fpp && alive) h.group.visible = false;
       // name tags: not for yourself, and not when someone is right in front of the camera (they would fill the screen)
       h.label.visible = alive && id !== ctx.myId && this.camera.position.distanceToSquared(h.group.position) > 9;
@@ -336,6 +393,22 @@ export class View {
       pv[i * 3] *= 0.96; pv[i * 3 + 2] *= 0.96;
     }
     this.particles.geometry.attributes.position.needsUpdate = true;
+    const sp = this.sPos, sv = this.sVel;
+    for (let i = 0; i < this.sN; i++) {
+      if (this.sLife[i] <= 0) continue;
+      this.sLife[i] -= dt;
+      if (this.sLife[i] <= 0) { sp[i * 3 + 1] = -50; continue; }
+      sv[i * 3 + 1] -= 9 * dt;
+      sp[i * 3] += sv[i * 3] * dt; sp[i * 3 + 1] = Math.max(0.03, sp[i * 3 + 1] + sv[i * 3 + 1] * dt); sp[i * 3 + 2] += sv[i * 3 + 2] * dt;
+    }
+    this.sparks.geometry.attributes.position.needsUpdate = true;
+    for (const r of this.rings) {
+      if (r.t >= r.dur) { r.m.visible = false; continue; }
+      r.t += dt;
+      const k = Math.min(1, r.t / r.dur);
+      r.m.scale.setScalar(0.2 + r.size * (1 - (1 - k) * (1 - k)));
+      r.m.material.opacity = 0.8 * (1 - k);
+    }
   }
 
   _camera(dt, ctx, B) {
@@ -360,7 +433,7 @@ export class View {
     }
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
-      const s = this.shake * 0.25;
+      const s = this.shake * this.shakeAmp;
       cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s;
     }
     cam.rotation.set(tgt.pitch, tgt.yaw, 0, 'YXZ');

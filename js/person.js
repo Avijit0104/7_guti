@@ -10,7 +10,10 @@ import { addTeamGlow, makeGroundGlow } from './glow.js';
 import { CAST } from './cast.js';
 
 const CLIPS = { idle: 'Idle_Loop', run: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', jump: 'Jump_Loop', death: 'Death01', throw: 'Spell_Simple_Shoot',
-  carry: 'Push_Loop', ball: 'Idle_Torch_Loop', crouchWalk: 'Crouch_Fwd_Loop', kneel: 'Fixing_Kneeling' };
+  carry: 'Push_Loop', ball: 'Idle_Torch_Loop', crouchWalk: 'Crouch_Fwd_Loop', kneel: 'Fixing_Kneeling',
+  crouch: 'Crouch_Idle_Loop', hit: 'Hit_Chest', dance: 'Dance_Loop' };
+const HIT_TIME = 0.28;  // the stumble when hit, before falling
+const PICK_TIME = 0.45; // the quick bend to pick a stone up
 const LOWER = /^(root|pelvis|thigh|calf|foot|ball)/;
 const THROW_SPEED = 1.6;
 const SKIN_BRIGHT = 1.8; // how much lighter than the raw texture skin is drawn (fair complexions)
@@ -93,6 +96,7 @@ export class Person {
       this.mats.push(m);
     });
     for (const o of drop) o.parent.remove(o);
+    this._face(model, c);
     this.hand = model.getObjectByName('hand_r');
     // long skirts: hold the arms a little away from the body so the hands do not pass through the cloth
     this.armOut = c.pieces.Saree !== undefined || c.pieces.Skirt !== undefined ? 0.2 : 0.06;
@@ -114,7 +118,7 @@ export class Person {
     for (const k in lib.clips) {
       const L = mixer.clipAction(lib.clips[k].L), U = mixer.clipAction(lib.clips[k].U);
       for (const a of [L, U]) {
-        if (k === 'death' || k === 'throw') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+        if (k === 'death' || k === 'throw' || k === 'hit') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
         a.play(); a.setEffectiveWeight(0);
       }
       if (k === 'kneel') for (const a of [L, U]) a.setEffectiveTimeScale(0); // driven by the place timer, see update()
@@ -129,6 +133,35 @@ export class Person {
     this.throwT = 9; this.lastThr = -1; this.dead = false; this.deadT = 0;
     this.carryY = 0.62 * c.h; this.carryF = 0.36;
     this._v = new THREE.Vector3();
+  }
+
+  // Characters sharing a body file get their own face: head shape (the head bone's scale; the animations
+  // have no scale tracks, so it stays), hair volume, eye colour. Kanu has a body of her own and keeps hers.
+  _face(model, c) {
+    const f = c.face;
+    if (!f) return;
+    const head = model.getObjectByName('Head');
+    if (head && f.head) head.scale.set(f.head[0], f.head[1], f.head[2]);
+    model.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const key = o.name.replace(/_\d+$/, '').replace(/\.\d+$/, '');
+      if (key === 'Eyes' && f.eyes != null) o.material.color.setHex(f.eyes);
+      if (key === c.hair[0] && f.hairVol && f.hairVol !== 1) {
+        // puff the hair out (or in) round the head: scale its own copy of the mesh about the head's bind position
+        const hi = o.skeleton.bones.findIndex((b) => b.name === 'Head');
+        if (hi < 0) return;
+        const centre = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[hi].clone().invert());
+        o.geometry = o.geometry.clone();
+        const pos = o.geometry.attributes.position, v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).sub(centre);
+          v.x *= f.hairVol; v.z *= f.hairVol; v.y *= v.y > 0 ? f.hairVol : 1; // fuller on top and at the sides
+          v.add(centre); pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        pos.needsUpdate = true; o.geometry.computeBoundingSphere();
+        this._ownGeo = (this._ownGeo || []).concat(o.geometry);
+      }
+    });
   }
 
   handWorld(out) {
@@ -150,16 +183,32 @@ export class Person {
     this.throwT += dt;
 
     if (!s.alive) {
-      if (!this.dead) { this.dead = true; this.deadT = 0; for (const p of ['L', 'U']) { A.death[p].reset(); A.death[p].play(); } }
+      const only = (key) => { for (const k in A) { const w = k === key ? 1 : 0; A[k].L.setEffectiveWeight(w); A[k].U.setEffectiveWeight(w); A[k].wL = A[k].wU = w; } };
+      if (s.bench) { // out: squatting behind the throw line, watching the rest of the round
+        this.benched = true;
+        only('crouch');
+        this.mixer.update(dt);
+        this.group.visible = true; this.glow.visible = false;
+        return;
+      }
+      if (!this.dead) { // hit: a stumble, then the fall
+        this.dead = true; this.deadT = 0; this.falling = false;
+        for (const p of ['L', 'U']) { A.hit[p].reset(); A.hit[p].play(); }
+      }
       this.deadT += dt;
-      for (const k in A) { const w = k === 'death' ? 1 : 0; A[k].L.setEffectiveWeight(w); A[k].U.setEffectiveWeight(w); A[k].wL = A[k].wU = w; }
+      if (this.deadT >= HIT_TIME && !this.falling) { this.falling = true; for (const p of ['L', 'U']) { A.death[p].reset(); A.death[p].play(); } }
+      only(this.falling ? 'death' : 'hit');
       this.mixer.update(dt);
-      this.group.visible = this.deadT < 3;
+      this.group.visible = this.deadT < 2.2; // then gone until they reappear on the bench
       this.label.visible = this.glow.visible = false;
       return;
     }
-    if (this.dead) { this.dead = false; this.glow.visible = true; A.idle.wL = A.idle.wU = 1; }
+    if (this.dead || this.benched) { this.dead = this.benched = false; this.glow.visible = true; A.idle.wL = A.idle.wU = 1; }
     this.group.visible = true;
+    // picking a stone up: a quick bend down and up
+    if (s.carry && !this.hadCarry) this.pickT = 0;
+    this.hadCarry = !!s.carry;
+    this.pickT = (this.pickT ?? 9) + dt;
 
     const k = 1 - Math.exp(-12 * dt);
     // ground speed decides the gait: idle, jog, or a full sprint (the game's top speed is a sprint, 6.2 m/s)
@@ -167,10 +216,14 @@ export class Person {
     // setting a stone on the stack: kneel down and set it (crouch-walk if still shuffling about). The kneel
     // clip follows the place timer: about a second to get down, then the hands work at the stack.
     const kneel = !!s.place && sp < 0.6 && !s.air;
-    const loco = s.air ? 'jump' : s.place ? (kneel ? 'kneel' : 'crouchWalk') : sp > 0.6 ? (sp > 4.3 ? 'sprint' : 'run') : 'idle';
+    const picking = !kneel && this.pickT < PICK_TIME && !s.air;
+    const dancing = !!s.dance && sp < 0.6 && !s.air && !s.ball && !kneel && !picking;
+    const loco = s.air ? 'jump' : s.place ? (kneel ? 'kneel' : 'crouchWalk') : picking ? 'kneel' : dancing ? 'dance'
+      : sp > 0.6 ? (sp > 4.3 ? 'sprint' : 'run') : 'idle';
     const throwing = this.throwT < this.throwDur;
-    const over = throwing ? 'throw' : kneel ? 'kneel' : s.ball ? 'ball' : s.carry ? 'carry' : null;
+    const over = throwing ? 'throw' : kneel || picking ? 'kneel' : dancing ? 'dance' : s.ball ? 'ball' : s.carry ? 'carry' : null;
     if (kneel) A.kneel.L.time = A.kneel.U.time = Math.min(3.9, s.placeT || 0);
+    else if (picking) A.kneel.L.time = A.kneel.U.time = 0.8 * Math.sin(Math.PI * this.pickT / PICK_TIME);
     // a saree cannot fold round kneeling legs: saree wearers stay on their feet and bend over instead
     const lo = loco === 'kneel' && this.stride < 1 ? 'idle' : loco;
     for (const key in A) {
@@ -199,6 +252,7 @@ export class Person {
 
   dispose() {
     this.mixer.stopAllAction();
+    for (const g of this._ownGeo || []) g.dispose();
     for (const m of this.mats) m.dispose();
     this.glow.material.dispose();
     this.label.material.map.dispose();

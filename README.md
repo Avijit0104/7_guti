@@ -48,6 +48,8 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 - **E**: Grab stone / Pick up ball / Place stone at stack
 - **Space**: Jump
 - **V**: Toggle First-Person (FPP) and Third-Person (TPP) view
+- **M**: Switch the minimap between "around you" and the whole field
+- **T**: Emote (celebrate)
 - **Esc**: Pause / Unlock cursor
 
 ### Mobile & Touch
@@ -57,6 +59,9 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 - **GRAB Button**: Pick up stones / ball or rebuild stack
 - **JUMP Button**: Jump
 - **TPP / FPP Button**: Toggle camera perspective
+- **🙌 Button**: Emote (celebrate)
+- **Minimap**: Tap it to switch between "around you" and the whole field
+- Phones that support it vibrate when you are hit, hit someone, break the stack, set a stone or win (not iPhones: Safari has no vibration)
 
 ---
 
@@ -68,6 +73,14 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 - **Serverless Peer-to-Peer Multiplayer**: Uses WebRTC via `PeerJS`. The room host runs the authoritative simulation while guests join using a simple 5-letter room code.
 - **Autonomous AI Bots**: Smart bot opponents automatically backfill empty slots (supporting 2v2 up to 7v7 matches or solo play).
 - **Procedural Audio**: 100% synthesized sound effects in real-time using the Web Audio API (whistles, impacts, ball bouncing, crowds).
+- **Field options**: Small, Normal or Big field, with Village, Open or Dense obstacles. The host picks in the menu or lobby; guests see the same field.
+- **Hit feedback**: sparks, dust, a shock ring and a small camera shake on hits and smashes, a short freeze-frame when you are hit or hit someone, a red flash when you are out.
+- **Minimap**: top-right corner, shows the stack, loose stones (the next one pulses), the ball, obstacles and players.
+- **Animations**: players stumble before falling when hit, dip down to pick a stone up, and out players walk off and squat behind the line until the round ends. Winners dance at the end of a round.
+- **Different faces**: each character has its own head shape and hair volume.
+- **MVP and records**: the match result shows an MVP for each team and everyone's numbers (hits, stones placed, stones knocked, catches, outs). Your wins, MVPs, hits, stones placed and best smash are saved on your device.
+- **Phone checks**: tick "Show speed (FPS) and connection" in the menu to see frame rate, resolution, connection and relay status. Quality lowers itself on slow phones and climbs back up when there is room.
+- **Relay for strict networks** (optional): when set up, players whose networks block direct connections go through a Cloudflare TURN relay (see Deployment).
 - **Zero Build Step**: Pure ES Modules and static HTML/CSS/JS. Deployable instantly to GitHub Pages, Cloudflare Pages, Netlify, or Vercel.
 
 ---
@@ -93,8 +106,8 @@ Then open `http://localhost:8080` in your browser.
 Run headless verification tests for the physics and bot AI:
 
 ```bash
-# Run simulation match test (20 matches)
-node tools/simtest.js
+# Run simulation match test: [matches] [players per team] [small|normal|big] [village|open|dense]
+node tools/simtest.js 20 4 big dense
 
 # Run stone impact test
 node tools/breaktest.js
@@ -105,7 +118,17 @@ node tools/breaktest.js
 This game requires no build step and can be hosted for free anywhere:
 
 - **Cloudflare**: the GitHub repo (`Avijit0104/7_guti`) is connected in the [Cloudflare dashboard](https://dash.cloudflare.com/) (Workers & Pages) and served at `7-guti.avibose000.workers.dev`. Every push to `main` deploys automatically.
-- **GitHub Pages**: Enabled under repository **Settings → Pages** from branch `main` at root `/`.
+- **GitHub Pages**: Enabled under repository **Settings → Pages** from branch `main` at root `/`. (No relay there: GitHub Pages cannot run `worker.js`.)
+
+#### Relay for players on strict networks (Cloudflare TURN, optional)
+
+Phones usually connect to each other directly. Some mobile-data and office networks block that; for those, `worker.js` hands out short-lived Cloudflare TURN relay credentials at `/api/turn`. Without the setup below the game still works, with direct connections only.
+
+1. Cloudflare dashboard → **Realtime → TURN Server → Create**. Copy the key's **ID** and its **API token** (the token is shown only once).
+2. **Workers & Pages → 7-guti → Settings → Variables and Secrets**: add two secrets, `TURN_KEY_ID` (the key ID) and `TURN_KEY_API_TOKEN` (the API token). Redeploy (or push to `main`).
+3. Check: `https://7-guti.avibose000.workers.dev/api/turn` should list `turn:` addresses, and the speed/connection overlay in the game should say "relay on (Cloudflare TURN)".
+
+Cloudflare's free allowance for TURN is 1,000 GB a month; a match uses only a few MB, and only players who need the relay use it.
 
 ---
 

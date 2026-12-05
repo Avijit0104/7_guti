@@ -1,8 +1,14 @@
 // The authoritative game. Runs on the host only (solo play = host with no guests).
 // No DOM and no three.js in here, so it can also be run headless in Node for testing.
 import * as CANNON from '../vendor/cannon-es.js';
-import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, roundPoints, r2, r3 } from './config.js';
+import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, FIELD, applyField, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, roundPoints, r2, r3 } from './config.js';
 import { updateBots } from './bots.js';
+
+// Match statistics per player, for the MVP of each team and the records kept on each device.
+const newStats = () => ({ knock: 0, best: 0, place: 0, hits: 0, catches: 0, outs: 0 });
+export const mvpScore = (s) => s.hits * 3 + s.place * 2 + s.knock + s.catches * 0.5 - s.outs;
+const EMOTE_TIME = 2.6;  // seconds an emote lasts (moving ends it early, on screen)
+const BENCH_AFTER = 2.4; // seconds after being hit before an out player walks off to sit behind the throw line
 
 // Bots never take character 0 (Kanu): she is only for human players.
 const botChar = (i) => 1 + (i % (CHAR_COUNT - 1));
@@ -42,12 +48,43 @@ export class Sim {
         id: i, name: BOT_NAMES[i % BOT_NAMES.length], team: i % 2, bot: true, conn: null,
         x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, mv: 0, vx: 0, vz: 0, px: 0, pz: 0,
         alive: true, carry: -1, thr: 0, tp: 0, cd: 0, callT: -99, ai: {}, char: botChar(i),
+        outT: 0, bench: false, emoteT: -99, st: newStats(),
       });
     }
     this._lineUp();
   }
 
   // ---------- setup ----------
+  // Walls round the field and the obstacles: solid for the ball and the stones (players are kept out in
+  // config.pushOutOfObstacles). Rebuilt when the field size or layout changes.
+  _buildArena() {
+    const world = this.world, mask = G_BALL | G_STONE;
+    for (const b of this._arena) world.removeBody(b);
+    this._arena = [];
+    const add = (shape, x, y, z, ry = 0) => {
+      const b = new CANNON.Body({ mass: 0, material: this._mGround, collisionFilterGroup: G_GROUND, collisionFilterMask: mask });
+      b.addShape(shape);
+      b.quaternion.setFromEuler(0, ry, 0);
+      b.position.set(x, y, z);
+      world.addBody(b); this._arena.push(b);
+    };
+    add(new CANNON.Plane(), C.FIELD_X + 0.6, 0, 0, -Math.PI / 2);
+    add(new CANNON.Plane(), -C.FIELD_X - 0.6, 0, 0, Math.PI / 2);
+    add(new CANNON.Plane(), 0, 0, C.FIELD_Z + 0.6, Math.PI);
+    add(new CANNON.Plane(), 0, 0, -C.FIELD_Z - 0.6, 0);
+    for (const o of OBSTACLES) add(new CANNON.Cylinder(o.r, o.r, o.h, 12), o.x, o.h / 2, o.z);
+  }
+
+  // Field size ('small' | 'normal' | 'big') and layout ('village' | 'open' | 'dense'): before a match or between matches.
+  setField(size, layout) {
+    if (this.phase !== 'lobby' && this.phase !== 'matchEnd') return false;
+    applyField(size, layout);
+    this._buildArena();
+    for (const p of this.players) { clampToField(p); pushOutOfObstacles(p); }
+    this.emit('field', { fs: FIELD.size, ly: FIELD.layout });
+    return true;
+  }
+
   _initPhysics() {
     const world = this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -C.GRAV, 0) });
     world.allowSleep = true;
@@ -65,25 +102,9 @@ export class Sim {
     ground.addShape(new CANNON.Plane());
     ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(ground);
-    const wall = (x, z, ry) => {
-      const b = new CANNON.Body({ mass: 0, material: mGround, collisionFilterGroup: G_GROUND, collisionFilterMask: mask });
-      b.addShape(new CANNON.Plane());
-      b.quaternion.setFromEuler(0, ry, 0);
-      b.position.set(x, 0, z);
-      world.addBody(b);
-    };
-    wall(C.FIELD_X + 0.6, 0, -Math.PI / 2);
-    wall(-C.FIELD_X - 0.6, 0, Math.PI / 2);
-    wall(0, C.FIELD_Z + 0.6, Math.PI);
-    wall(0, -C.FIELD_Z - 0.6, 0);
-
-    // obstacles: solid for the ball and the stones (players are kept out in config.pushOutOfObstacles)
-    for (const o of OBSTACLES) {
-      const b = new CANNON.Body({ mass: 0, material: mGround, collisionFilterGroup: G_GROUND, collisionFilterMask: mask });
-      b.addShape(new CANNON.Cylinder(o.r, o.r, o.h, 12));
-      b.position.set(o.x, o.h / 2, o.z);
-      world.addBody(b);
-    }
+    this._mGround = mGround;
+    this._arena = [];
+    this._buildArena();
 
     const ball = new CANNON.Body({
       mass: 0.2, material: mBall, linearDamping: C.BALL_DAMP, angularDamping: 0.45,
@@ -229,6 +250,8 @@ export class Sim {
       this.grab(p);
     } else if (a.k === 'call') {
       this.callForBall(p);
+    } else if (a.k === 'emote') {
+      if (this.time - p.emoteT > EMOTE_TIME) { p.emoteT = this.time; this.emit('emote', { id }); }
     }
   }
 
@@ -319,12 +342,14 @@ export class Sim {
     p.carry = -1;
     this._stoneStatic(i, 'placed');
     this.placed++;
+    p.st.place++;
     this.emit('place', { id: p.id, i });
   }
 
   // ---------- rounds ----------
   startMatch() {
     this.scores = [0, 0]; this.round = 0; this.attackTeam = 0; this.lastWinner = -1;
+    for (const p of this.players) p.st = newStats();
     this.emit('start', {});
     this.startRound();
   }
@@ -337,7 +362,7 @@ export class Sim {
     const n = this.teamSize;
     let a = 0, d = 0;
     for (const p of this.players) {
-      p.alive = true; p.carry = -1; p.y = 0; p.vy = 0; p.mv = 0; p.ai = {};
+      p.alive = true; p.carry = -1; p.y = 0; p.vy = 0; p.mv = 0; p.ai = {}; p.bench = false;
       if (p.team === this.attackTeam) {
         const side = a % 2 ? 1 : -1;
         p.x = side * (3.2 + Math.floor(a / 2) * 1.6); p.z = C.THROW_Z + 2.4; p.yaw = 0; a++;
@@ -398,6 +423,8 @@ export class Sim {
       const spin = 2 + e * 7;
       b.angularVelocity.set((Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin);
     }
+    const tp = this.players[this.thrower];
+    if (tp) { tp.st.knock += this.knocked; tp.st.best = Math.max(tp.st.best, this.knocked); }
     this.emit('scatter', { id: this.thrower, n: this.knocked, v: r2(speed) });
     this.thrower = -1;
   }
@@ -417,9 +444,36 @@ export class Sim {
   }
 
   eliminate(p) {
-    p.alive = false; p.mv = 0;
+    p.alive = false; p.mv = 0; p.outT = this.time; p.bench = false;
     if (p.carry >= 0) this.dropStone(p);
+    const by = this.players[this.ball.thrower];
+    p.st.outs++;
+    if (by && by.team !== p.team) by.st.hits++;
     this.emit('out', { id: p.id, by: this.ball.thrower });
+  }
+
+  // Out players walk off and squat behind their throw line to watch, like kids do in the street game.
+  _bench() {
+    let n = 0;
+    for (const p of this.players) {
+      if (p.alive || p.bench || this.time - p.outT < BENCH_AFTER) { if (!p.alive && p.bench) n++; continue; }
+      const side = n % 2 ? 1 : -1, k = Math.floor(n / 2);
+      p.x = side * (7 + k * 1.5); p.z = C.THROW_Z + 6.5 + (k % 2) * 1.2; p.y = 0;
+      p.yaw = Math.atan2(p.x, p.z); // facing the stack
+      pushOutOfObstacles(p);
+      p.bench = true; p.tp++; n++;
+    }
+  }
+
+  // Each player's numbers for the match, and the most valuable player of each team.
+  matchStats() {
+    const st = this.players.map((p) => [p.id, p.name, p.team, p.char, p.st.knock, p.st.best, p.st.place, p.st.hits, p.st.catches, p.st.outs, mvpScore(p.st), p.bot ? 1 : 0]);
+    const mvp = [0, 1].map((t) => {
+      let best = null;
+      for (const p of this.players) if (p.team === t && (!best || mvpScore(p.st) > mvpScore(best.st))) best = p;
+      return best ? best.id : -1;
+    });
+    return { st, mvp };
   }
 
   emit(k, data) { this.onEvent(Object.assign({ t: 'e', k }, data)); }
@@ -453,7 +507,7 @@ export class Sim {
       if (this.phaseT <= 0) {
         if (Math.max(this.scores[0], this.scores[1]) >= C.WIN_SCORE) {
           this.phase = 'matchEnd';
-          this.emit('match', { w: this.scores[0] > this.scores[1] ? 0 : 1, sc: this.scores.slice() });
+          this.emit('match', { w: this.scores[0] > this.scores[1] ? 0 : 1, sc: this.scores.slice(), ...this.matchStats() });
         } else {
           this.attackTeam ^= 1;
           this.startRound();
@@ -485,7 +539,7 @@ export class Sim {
       }
     }
 
-    if (this.phase === 'scramble') this._scrambleChecks(dt);
+    if (this.phase === 'scramble') { this._scrambleChecks(dt); this._bench(); }
   }
 
   // Setting a stone on the stack takes time. Whoever carries the stone the stack needs next must stay in
@@ -542,7 +596,10 @@ export class Sim {
           const d = Math.hypot(bp.x - p.x, bp.z - p.z);
           if (d < bd && bp.y - p.y < 2.1) { bd = d; best = p; }
         }
-        if (best) { this._holdBall(best.id); this.emit('catch', { id: best.id }); }
+        if (best) {
+          if (bp.y > 0.5 && this.time - ball.throwTime < 2) best.st.catches++; // caught out of the air (a pass or a rebound)
+          this._holdBall(best.id); this.emit('catch', { id: best.id });
+        }
       }
     }
 
@@ -561,9 +618,9 @@ export class Sim {
       t: 's', n: ++this.seq, ph: this.phase, at: this.attackTeam, sc: this.scores, rd: this.round,
       tm: Math.max(0, Math.ceil(this.phase === 'roundEnd' ? this.phaseT : this.timer)), th: this.thrower, pc: this.placed,
       fl: this.ballInFlight ? 1 : 0, lw: this.lastWinner, ts: this.teamSize, kn: this.knocked,
-      pi: this.placerId, pf: r3(this.placeP),
+      pi: this.placerId, pf: r3(this.placeP), fs: FIELD.size, ly: FIELD.layout,
       p: this.players.map((p) => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), r2(p.mv),
-        (p.alive ? 1 : 0) | (p.bot ? 2 : 0) | (this.time - p.callT < C.CALL_TIME ? 4 : 0), p.carry, p.thr, p.tp, p.name, p.char]),
+        (p.alive ? 1 : 0) | (p.bot ? 2 : 0) | (this.time - p.callT < C.CALL_TIME ? 4 : 0) | (p.bench ? 8 : 0) | (this.time - p.emoteT < EMOTE_TIME ? 16 : 0), p.carry, p.thr, p.tp, p.name, p.char]),
       b: [r2(b.position.x), r2(b.position.y), r2(b.position.z), this.ball.holder, this.ball.live ? 1 : 0],
       s: this.stones.map((st) => {
         const q = st.body.quaternion, p = st.body.position;

@@ -1,6 +1,8 @@
 // Headless check: plays full bot-vs-bot matches without graphics and prints what happened.
-// Run with:  node tools/simtest.js [matches] [teamSize]
+// Run with:  node tools/simtest.js [matches] [teamSize] [field: small|normal|big] [layout: village|open|dense]
 import { Sim } from '../js/sim.js';
+import { applyField } from '../js/config.js';
+applyField(process.argv[4] || 'normal', process.argv[5] || 'village');
 
 const matches = +process.argv[2] || 20;
 const teamSize = +process.argv[3] || 3;

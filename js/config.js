@@ -48,7 +48,9 @@ export const TEAMS = [
 
 // Things standing on the field. They stop the ball and block players, so runners can hide behind them.
 // Lobbed throws can clear the low ones. r = radius, h = height in metres.
-export const OBSTACLES = [
+// The hand-placed village layout for the normal 90 x 70 m field. The obstacles actually on the field are in
+// OBSTACLES, built from this by applyField() for the chosen field size and layout.
+const VILLAGE = [
   { kind: 'hay', x: -7, z: -5, r: 1.15, h: 1.7 },
   { kind: 'tree', x: 7.5, z: -6.5, r: 0.5, h: 6 },
   { kind: 'well', x: 0, z: -11, r: 1.1, h: 1.0 },
@@ -89,6 +91,66 @@ export const OBSTACLES = [
   { kind: 'hay', x: 28, z: 12, r: 1.15, h: 1.7 },
   { kind: 'tree', x: 0, z: 22, r: 0.5, h: 6 },
 ];
+
+// ---------- field size and layout (chosen before a match) ----------
+export const FIELDS = {
+  small: { name: 'Small', x: 30, z: 23, time: 120 },   // 60 x 46 m, quick games
+  normal: { name: 'Normal', x: 45, z: 35, time: 160 }, // 90 x 70 m
+  big: { name: 'Big', x: 60, z: 46, time: 200 },       // 120 x 92 m
+};
+export const LAYOUTS = {
+  village: 'Village',  // the hand-placed obstacles (more on a big field)
+  open: 'Open',        // only a few obstacles near the stack: nowhere to hide, hard for the attackers
+  dense: 'Dense',      // many obstacles everywhere: lots of cover, hard for the defenders
+};
+export const FIELD = { size: 'normal', layout: 'village' };
+export const OBSTACLES = [];
+
+const KINDS = [
+  { kind: 'hay', r: 1.15, h: 1.7 }, { kind: 'tree', r: 0.5, h: 6 }, { kind: 'well', r: 1.1, h: 1.0 }, { kind: 'pots', r: 0.85, h: 1.25 },
+];
+function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+// Where an obstacle may not go: on the stack, the throw lane, where the attackers line up, or too close to another.
+function spotOk(list, x, z, r, fx, fz) {
+  if (Math.abs(x) > fx - 3 || Math.abs(z) > fz - 3) return false;
+  if (Math.hypot(x, z) < 5) return false;
+  if (Math.abs(x) < 4.5 && z > -1 && z < C.THROW_Z + 4) return false;     // the throw lane
+  if (Math.abs(x) < 16 && z > C.THROW_Z - 1.5 && z < C.THROW_Z + 5) return false; // attackers waiting behind the line
+  return list.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 3);
+}
+function scatterObstacles(list, n, minR, fx, fz, seed) {
+  const r = seeded(seed);
+  for (let tries = 0, made = 0; made < n && tries < n * 60; tries++) {
+    const k = KINDS[Math.floor(r() * KINDS.length)];
+    const x = (r() * 2 - 1) * (fx - 3), z = (r() * 2 - 1) * (fz - 3);
+    if (Math.max(Math.abs(x) / fx, Math.abs(z) / fz) < minR) continue;
+    if (!spotOk(list, x, z, k.r, fx, fz)) continue;
+    list.push({ kind: k.kind, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: k.r, h: k.h });
+    made++;
+  }
+}
+
+// Set the field size and obstacle layout. Everything reads C.FIELD_X / C.FIELD_Z / OBSTACLES, so the host and every
+// guest call this with the same values (the host sends them in each snapshot) and get the same field.
+export function applyField(size, layout) {
+  const f = FIELDS[size] ? size : 'normal', l = LAYOUTS[layout] ? layout : 'village';
+  FIELD.size = f; FIELD.layout = l;
+  const F = FIELDS[f];
+  C.FIELD_X = F.x; C.FIELD_Z = F.z; C.SCRAMBLE_TIME = F.time;
+  const inside = (o) => Math.abs(o.x) <= F.x - 3 && Math.abs(o.z) <= F.z - 3;
+  const list = [];
+  if (l === 'open') list.push(...VILLAGE.slice(0, 8).filter(inside));
+  else {
+    list.push(...VILLAGE.filter(inside));
+    if (f === 'big') scatterObstacles(list, 16, 0.72, F.x, F.z, 41);            // an outer ring for the extra space
+    if (l === 'dense') scatterObstacles(list, Math.round(F.x * F.z / 70), 0, F.x, F.z, 97 + F.x); // cover everywhere
+  }
+  OBSTACLES.length = 0;
+  OBSTACLES.push(...list.map((o) => ({ ...o })));
+  return FIELD;
+}
+applyField('normal', 'village');
 
 export function pushOutOfObstacles(p) {
   for (const o of OBSTACLES) {

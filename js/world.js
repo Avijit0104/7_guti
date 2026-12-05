@@ -105,26 +105,66 @@ export function buildWorld(scene, quality) {
   sun.castShadow = quality.shadows;
   sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
   const sc = sun.shadow.camera;
-  sc.left = -(C.FIELD_X + 10); sc.right = C.FIELD_X + 10; sc.top = C.FIELD_Z + 12; sc.bottom = -(C.FIELD_Z + 12); sc.near = 1; sc.far = 110;
+  sc.near = 1;
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
   // ground
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
+  const set = (im, i, x, y, z, rx, ry, rz, sx, sy, sz) => {
+    Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')); M.compose(P.set(x, y, z), Q, S.set(sx, sy, sz)); im.setMatrixAt(i, M);
+  };
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: grassTexture() }));
   grass.material.map.repeat.set(160, 160);
   grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true;
   scene.add(grass);
+
+  // far hills and clouds
+  const hillMat = new THREE.MeshLambertMaterial({ color: 0x5d8a55, flatShading: true });
+  const hills = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), hillMat, 16);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + r() * 0.2, d = 190 + r() * 60;
+    set(hills, i, Math.cos(a) * d, -6, Math.sin(a) * d, 0, r() * 6, 0, 50 + r() * 45, 16 + r() * 22, 40 + r() * 30);
+  }
+  scene.add(hills);
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false });
+  const clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), cloudMat, 18);
+  for (let i = 0; i < 6; i++) {
+    const a = r() * 6.3, d = 120 + r() * 140, y = 70 + r() * 40;
+    for (let k = 0; k < 3; k++) set(clouds, i * 3 + k, Math.cos(a) * d + (k - 1) * 14, y + (k === 1 ? 3 : 0), Math.sin(a) * d + r() * 6, 0, 0, 0, 14 + r() * 8, 5 + r() * 2, 9 + r() * 4);
+  }
+  scene.add(clouds);
+
+  // everything that depends on the field size and obstacle layout lives in one group, rebuilt when they change
+  let group = null;
+  const rebuild = () => {
+    if (group) {
+      scene.remove(group);
+      const seen = new Set();
+      group.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); if (m.map) m.map.dispose(); m.dispose(); }
+      });
+    }
+    group = new THREE.Group();
+    buildField(group, quality, set);
+    scene.add(group);
+    sc.left = -(C.FIELD_X + 10); sc.right = C.FIELD_X + 10; sc.top = C.FIELD_Z + 12; sc.bottom = -(C.FIELD_Z + 12);
+    sc.far = 70 + C.FIELD_X * 1.5;
+    sc.updateProjectionMatrix();
+  };
+  rebuild();
+  return { sun, clouds, rebuild };
+}
+
+function buildField(scene, quality, set) {
+  const r = rng(2024 + C.FIELD_X);
+  const col = new THREE.Color();
   const FW = C.FIELD_X * 2 + 7, FH = C.FIELD_Z * 2 + 7;
   const field = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH),
     new THREE.MeshLambertMaterial({ map: fieldTexture(FW, FH), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   field.rotation.x = -Math.PI / 2; field.position.y = 0.01; field.receiveShadow = true;
   scene.add(field);
-
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
-  const col = new THREE.Color();
-  const set = (im, i, x, y, z, rx, ry, rz, sx, sy, sz) => {
-    Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')); M.compose(P.set(x, y, z), Q, S.set(sx, sy, sz)); im.setMatrixAt(i, M);
-  };
 
   // bamboo fence around the field
   const fx = C.FIELD_X + 2.6, fz = C.FIELD_Z + 2.6;
@@ -274,21 +314,4 @@ export function buildWorld(scene, quality) {
     }
   }
 
-  // far hills and clouds
-  const hillMat = new THREE.MeshLambertMaterial({ color: 0x5d8a55, flatShading: true });
-  const hills = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), hillMat, 16);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + r() * 0.2, d = 190 + r() * 60;
-    set(hills, i, Math.cos(a) * d, -6, Math.sin(a) * d, 0, r() * 6, 0, 50 + r() * 45, 16 + r() * 22, 40 + r() * 30);
-  }
-  scene.add(hills);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false });
-  const clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), cloudMat, 18);
-  for (let i = 0; i < 6; i++) {
-    const a = r() * 6.3, d = 120 + r() * 140, y = 70 + r() * 40;
-    for (let k = 0; k < 3; k++) set(clouds, i * 3 + k, Math.cos(a) * d + (k - 1) * 14, y + (k === 1 ? 3 : 0), Math.sin(a) * d + r() * 6, 0, 0, 0, 14 + r() * 8, 5 + r() * 2, 9 + r() * 4);
-  }
-  scene.add(clouds);
-
-  return { sun, clouds };
 }

@@ -67,9 +67,30 @@ export class Hud {
     $('lobWait').classList.toggle('hidden', isHost);
   }
 
-  result(winner, sc, myTeam, isHost) {
+  // extra: { st: rows [id, name, team, char, knock, best, place, hits, catches, outs, score, bot], mvp: [id, id], myId, pics, record }
+  result(winner, sc, myTeam, isHost, extra = {}) {
     $('resTitle').innerHTML = `<span style="color:${TEAMS[winner].css}">${TEAMS[winner].name}</span> wins${winner === myTeam ? ' — well played!' : ''}`;
     $('resScore').textContent = `${sc[0]} : ${sc[1]}`;
+    const st = extra.st || [], byId = new Map(st.map((r) => [r[0], r]));
+    const line = (r) => {
+      const bits = [];
+      if (r[7]) bits.push(`${r[7]} hit${r[7] > 1 ? 's' : ''}`);
+      if (r[6]) bits.push(`${r[6]} stone${r[6] > 1 ? 's' : ''} placed`);
+      if (r[4]) bits.push(`${r[4]} knocked down`);
+      if (r[8]) bits.push(`${r[8]} catch${r[8] > 1 ? 'es' : ''}`);
+      return bits.join(' · ') || 'kept going';
+    };
+    $('resMvp').innerHTML = (extra.mvp || []).map((id, t) => {
+      const r = byId.get(id);
+      if (!r) return '';
+      const pic = extra.pics && extra.pics[r[3]] ? `<img alt="" src="${extra.pics[r[3]]}">` : '';
+      return `<div class="mvp ${t ? 'blue' : 'red'}">${pic}<div><small>MVP · ${TEAMS[t].name.toUpperCase()}</small><b>${esc(r[1])}${r[0] === extra.myId ? ' (you)' : ''}</b><span>${line(r)}</span></div></div>`;
+    }).join('');
+    const rows = st.slice().sort((a, b) => a[2] - b[2] || b[10] - a[10]).map((r) =>
+      `<tr class="${r[0] === extra.myId ? 'me' : ''} ${r[11] ? 'bot' : ''}"><td style="color:${TEAMS[r[2]].css}">${esc(r[1])}</td><td>${r[7]}</td><td>${r[6]}</td><td>${r[4]}</td><td>${r[8]}</td><td>${r[9]}</td></tr>`).join('');
+    $('resStats').innerHTML = st.length ? `<table><tr><th>Player</th><th title="attackers hit">Hits</th><th title="stones placed">Placed</th><th title="stones knocked down by their throws">Knocked</th><th title="balls caught">Catches</th><th title="times out">Out</th></tr>${rows}</table>` : '';
+    $('resStatsBox').classList.toggle('hidden', !st.length);
+    $('resRecord').textContent = extra.record || '';
     $('btnAgain').classList.toggle('hidden', !isHost);
     $('resWait').classList.toggle('hidden', isHost);
     this.show('result');

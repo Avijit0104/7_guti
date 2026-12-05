@@ -1,18 +1,19 @@
 // Start-up, menu flow and the main loop.
 import * as THREE from '../vendor/three.module.min.js';
-import { C, TEAMS, stepLocal, aimDir, inBase, roundPoints } from './config.js';
+import { C, TEAMS, stepLocal, aimDir, inBase, roundPoints, FIELD, FIELDS, LAYOUTS, applyField } from './config.js';
 import { buildWorld } from './world.js';
 import { View, P } from './view.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Sim } from './sim.js';
-import { HostNet, GuestNet, makeCode } from './net.js';
+import { HostNet, GuestNet, makeCode, getIce } from './net.js';
 import { sfx, unlockAudio, toggleMute } from './audio.js';
 import { loadRiggedModels } from './rigged.js';
 import { glowPulse } from './glow.js';
 import { CHARACTER_NAMES, CAST } from './cast.js';
 import { loadPeople } from './person.js';
 import { characterPortraits } from './portraits.js';
+import { Minimap } from './minimap.js';
 
 const $ = (id) => document.getElementById(id);
 const input = new Input();
@@ -34,6 +35,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 900);
 const world = buildWorld(scene, quality);
 const view = new View(scene, camera);
+const minimap = new Minimap($('minimap'));
+addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && mode !== 'menu' && document.activeElement.tagName !== 'INPUT') minimap.toggle(); });
 function resize() {
   const w = window.visualViewport ? window.visualViewport.width : innerWidth;
   const h = window.visualViewport ? window.visualViewport.height : innerHeight;
@@ -113,10 +116,20 @@ const tag = (id) => `<b style="color:${TEAMS[teamOf(id)].css}">${String(nameOf(i
 const tname = (t) => `<span style="color:${TEAMS[t].css}">${TEAMS[t].name}</span>`;
 
 // ---------- events (sounds, banners, feed) ----------
+// Phone vibration for the moments that matter to you (Android; iPhones ignore it).
+function buzz(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) { /* not allowed */ } }
+function flashHit() { const f = $('hitFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
 function handleEvent(e) {
-  view.onEvent(e);
+  view.onEvent(e, mode === 'menu' ? -1 : myId);
   if (mode === 'menu') return; // the menu background match stays silent
   const mine = e.id === myId;
+  if (e.k === 'out' && mine) { buzz([70, 50, 160]); flashHit(); }
+  else if (e.k === 'out' && e.by === myId) buzz(45);                 // you hit someone
+  else if (e.k === 'scatter' && mine) buzz(e.n >= 7 ? [60, 40, 90] : 50); // your throw broke the stack
+  else if (e.k === 'catch' && mine) buzz(30);
+  else if (e.k === 'pick' && mine) buzz(18);
+  else if (e.k === 'place' && mine) buzz([25, 40, 25]);
+  else if (e.k === 'roundEnd' && e.w >= 0 && e.w === teamOf(myId)) buzz([40, 60, 40, 60, 80]);
   switch (e.k) {
     case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>${tname(e.at)} attacks</small>`); break;
     case 'turn': if (mine) hud.banner('Your throw!<small>Hold THROW, aim, release when the power is right</small>', 2.6); else hud.feed(`${tag(e.id)} steps up to throw`); break;
@@ -145,13 +158,46 @@ function handleEvent(e) {
       if (e.w >= 0) (e.w === teamOf(myId) ? sfx.win : sfx.lose)();
       break;
     }
-    case 'match': hud.result(e.w, e.sc, teamOf(myId), mode !== 'guest'); (e.w === teamOf(myId) ? sfx.win : sfx.lose)(); break;
+    case 'match': {
+      const rec = saveRecord(e);
+      let pics = null;
+      try { pics = getPortraits(); } catch (_) { /* no portraits */ }
+      hud.result(e.w, e.sc, teamOf(myId), mode !== 'guest', { st: e.st, mvp: e.mvp, myId, pics, record: recordText(rec) });
+      (e.w === teamOf(myId) ? sfx.win : sfx.lose)();
+      break;
+    }
     case 'switch': hud.feed(`${tag(e.id)} switched to ${tname(e.team)}`); break;
     case 'join': hud.feed(`${String(e.name).replace(/[&<>]/g, '')} joined`); break;
     case 'leave': hud.feed(`${String(e.name).replace(/[&<>]/g, '')} left (a bot took over)`); break;
   }
 }
 function onSimEvent(e) { events.push(e); if (hostNet) hostNet.broadcast(e); }
+
+// ---------- your record, kept on this device ----------
+function loadRecord() {
+  try { return Object.assign({ played: 0, wins: 0, mvp: 0, hits: 0, placed: 0, best: 0 }, JSON.parse(localStorage.getItem('sg_record') || '{}')); }
+  catch (_) { return { played: 0, wins: 0, mvp: 0, hits: 0, placed: 0, best: 0 }; }
+}
+function saveRecord(e) {
+  const rec = loadRecord();
+  const r = (e.st || []).find((x) => x[0] === myId);
+  if (!r) return rec;
+  rec.played++; if (e.w === r[2]) rec.wins++;
+  if ((e.mvp || []).includes(myId)) rec.mvp++;
+  rec.hits += r[7]; rec.placed += r[6]; rec.best = Math.max(rec.best, r[5]);
+  try { localStorage.setItem('sg_record', JSON.stringify(rec)); } catch (_) { /* private mode */ }
+  showMenuRecord();
+  return rec;
+}
+function recordText(rec) {
+  if (!rec.played) return '';
+  const parts = [`${rec.wins} win${rec.wins === 1 ? '' : 's'} in ${rec.played} match${rec.played === 1 ? '' : 'es'}`];
+  if (rec.mvp) parts.push(`MVP ${rec.mvp}×`);
+  parts.push(`${rec.hits} hit${rec.hits === 1 ? '' : 's'}`, `${rec.placed} stone${rec.placed === 1 ? '' : 's'} placed`, `best smash ${rec.best}/7`);
+  return 'Your record: ' + parts.join(' · ');
+}
+function showMenuRecord() { const el = $('menuRecord'); if (el) el.textContent = recordText(loadRecord()); }
+showMenuRecord();
 
 // ---------- starting / leaving ----------
 function resetLocal() { me.tp = -1; me.vy = 0; me.pitch = -0.12; charge = 0; charging = false; snap = null; view.A = view.B = null; }
@@ -181,6 +227,7 @@ function createRoom() {
   const code = makeCode();
   $('menuMsg').textContent = 'Creating room…';
   const name = playerName();
+  const byCid = new Map(); // guest tab id -> its connection
   let net;
   try {
     net = new HostNet(code, {
@@ -197,10 +244,22 @@ function createRoom() {
         if (!sim || !m || typeof m !== 'object') return;
         if (m.t === 'hi') {
           if (conn.pid !== undefined) return;
-          const slot = sim.addHuman(m.name, conn.peer, m.char);
-          if (!slot) { net.sendTo(conn, { t: 'full' }); return; }
-          conn.pid = slot.id;
-          net.sendTo(conn, { t: 'w', id: slot.id, code });
+          // The same browser tab joining again (a double tap on Join, or reconnecting) takes over its own
+          // player instead of adding a second one; the old connection is closed.
+          const cid = typeof m.cid === 'string' ? m.cid.slice(0, 40) : '';
+          const old = cid && byCid.get(cid);
+          if (old && old !== conn && old.pid !== undefined && sim.players[old.pid] && !sim.players[old.pid].bot) {
+            conn.pid = old.pid; old.pid = undefined;
+            try { old.close(); } catch (_) { /* already gone */ }
+            const p = sim.players[conn.pid];
+            p.conn = conn.peer; p.name = String(m.name || 'Player').slice(0, 14); sim.setChar(p.id, m.char);
+          } else {
+            const slot = sim.addHuman(m.name, conn.peer, m.char);
+            if (!slot) { net.sendTo(conn, { t: 'full' }); return; }
+            conn.pid = slot.id;
+          }
+          if (cid) byCid.set(cid, conn);
+          net.sendTo(conn, { t: 'w', id: conn.pid, code });
         } else if (conn.pid === undefined) return;
         else if (m.t === 'i') sim.setHumanState(conn.pid, m);
         else if (m.t === 'a') sim.action(conn.pid, m);
@@ -212,7 +271,17 @@ function createRoom() {
     });
   } catch (err) { $('menuMsg').textContent = 'Multiplayer is unavailable: ' + err.message; }
 }
+// One id per browser tab, sent with every join: the host uses it to recognise the same player joining twice.
+const CID = (() => {
+  let id = '';
+  try { id = sessionStorage.getItem('sg_cid') || ''; } catch (_) { /* private mode */ }
+  if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); try { sessionStorage.setItem('sg_cid', id); } catch (_) { /* private mode */ } }
+  return id;
+})();
+let joining = null; // the connection being set up; further Join taps are ignored until it succeeds or fails
+function joinDone(net) { if (joining === net) joining = null; $('btnJoin').disabled = false; }
 function joinRoom(codeRaw) {
+  if (joining || mode === 'guest') return; // already joining / already in a room
   requestFullscreenMode();
   unlockAudio();
   const code = String(codeRaw || '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -222,22 +291,25 @@ function joinRoom(codeRaw) {
   let net;
   try {
     net = new GuestNet(code, {
-      onOpen: () => net.send({ t: 'hi', name, char: myChar }),
+      onOpen: () => net.send({ t: 'hi', name, char: myChar, cid: CID }),
       onData: (m) => {
         if (!m || typeof m !== 'object') return;
         if (m.t === 'w') {
+          if (joining !== net && guestNet !== net) { net.close(); return; } // a stale connection: hang up
+          joinDone(net);
           sim = null; resetLocal();
           guestNet = net; myId = m.id; mode = 'guest';
           $('lobCode').textContent = code; $('menuMsg').textContent = '';
           hud.show('lobby');
-        } else if (m.t === 'full') { $('menuMsg').textContent = 'That room is full.'; net.close(); }
-        else if (mode !== 'guest') return;
+        } else if (m.t === 'full') { joinDone(net); $('menuMsg').textContent = 'That room is full.'; net.close(); }
+        else if (mode !== 'guest' || guestNet !== net) return;
         else if (m.t === 's') { if (!snap || m.n > snap.n) { snap = m; view.push(m, false); } }
         else if (m.t === 'e') events.push(m);
       },
-      onClose: () => { if (mode === 'guest') leave('The host left the game.'); },
-      onError: (txt) => { if (mode === 'guest') leave(txt); else $('menuMsg').textContent = txt; },
+      onClose: () => { joinDone(net); if (mode === 'guest' && guestNet === net) leave('The host left the game.'); },
+      onError: (txt) => { joinDone(net); net.close(); if (mode === 'guest' && guestNet === net) leave(txt); else if (mode !== 'guest') $('menuMsg').textContent = txt; },
     });
+    joining = net; $('btnJoin').disabled = true;
   } catch (err) { $('menuMsg').textContent = 'Multiplayer is unavailable: ' + err.message; }
 }
 function leave(msg) {
@@ -247,6 +319,8 @@ function leave(msg) {
   input.enabled = false;
   if (document.pointerLockElement) document.exitPointerLock();
   resetLocal();
+  try { applyField(localStorage.getItem('sg_field') || 'normal', localStorage.getItem('sg_layout') || 'village'); } catch (_) { applyField('normal', 'village'); }
+  showFieldChoice();
   startBackground();
   hud.show('menu');
   $('menuMsg').textContent = msg || '';
@@ -294,6 +368,44 @@ $('btnLobbyChar').onclick = openPicker;
 $('btnCharDone').onclick = closePicker;
 showMyChar();
 setTimeout(() => { try { getPortraits(); showMyChar(); } catch (err) { console.warn('portraits failed', err); } }, 400);
+
+// ---------- field size and obstacle layout ----------
+// Chosen in the menu (solo, and the starting choice for a room) and by the host in the lobby. Guests follow the
+// host: the snapshot carries the field, and the 3D scenery is rebuilt whenever it changes.
+let builtField = FIELD.size + '|' + FIELD.layout;
+try { applyField(localStorage.getItem('sg_field') || 'normal', localStorage.getItem('sg_layout') || 'village'); } catch (_) { /* private mode */ }
+function syncField() {
+  if (mode === 'guest' && snap && snap.fs && (snap.fs !== FIELD.size || snap.ly !== FIELD.layout)) applyField(snap.fs, snap.ly);
+  const k = FIELD.size + '|' + FIELD.layout;
+  if (k !== builtField) { builtField = k; world.rebuild(); }
+}
+function pickField(size, layout) {
+  try { localStorage.setItem('sg_field', size); localStorage.setItem('sg_layout', layout); } catch (_) { /* private mode */ }
+  if (sim && mode === 'host') sim.setField(size, layout);
+  else if (mode === 'menu') { applyField(size, layout); startBackground(); } // the match behind the menu shows the new field
+  showFieldChoice();
+}
+function fillSeg(el, opts, cur, onPick, enabled = true) {
+  if (!el) return;
+  if (!el.children.length) {
+    for (const [k, label] of Object.entries(opts)) {
+      const b = document.createElement('button');
+      b.dataset.k = k; b.textContent = label;
+      b.onclick = () => { if (!b.disabled) onPick(k); };
+      el.appendChild(b);
+    }
+  }
+  for (const b of el.children) { b.classList.toggle('on', b.dataset.k === cur); b.disabled = !enabled; }
+}
+const SIZE_NAMES = Object.fromEntries(Object.entries(FIELDS).map(([k, f]) => [k, f.name]));
+function showFieldChoice() {
+  const host = mode !== 'guest';
+  fillSeg($('fieldSize'), SIZE_NAMES, FIELD.size, (k) => pickField(k, FIELD.layout));
+  fillSeg($('fieldLayout'), LAYOUTS, FIELD.layout, (k) => pickField(FIELD.size, k));
+  fillSeg($('lobFieldSize'), SIZE_NAMES, FIELD.size, (k) => pickField(k, FIELD.layout), host);
+  fillSeg($('lobFieldLayout'), LAYOUTS, FIELD.layout, (k) => pickField(FIELD.size, k), host);
+}
+showFieldChoice();
 
 // ---------- menu wiring ----------
 try { $('inName').value = localStorage.getItem('sg_name') || ''; } catch (_) { /* private mode */ }
@@ -385,6 +497,7 @@ function controlLocal(dt) {
   } else { charging = false; charge = 0; }
   if (inp.act && alive) doAction({ k: 'act' });
   if (inp.call && alive) doAction({ k: 'call' });
+  if (inp.emote && alive) doAction({ k: 'emote' });
   if (inp.cam) fpp = !fpp;
 
   if (guestNet) {
@@ -395,6 +508,9 @@ function controlLocal(dt) {
     }
   }
 }
+
+let fieldShownT = 0;
+function showFieldChoiceThrottled() { if (time - fieldShownT > 0.25) { fieldShownT = time; showFieldChoice(); } }
 
 // ---------- main loop ----------
 let last = performance.now(), slowT = 0, fastT = 0;
@@ -417,12 +533,13 @@ function frame(now) {
     }
   }
   while (events.length) handleEvent(events.shift());
+  syncField();
 
   if (snap) {
     const inLobby = snap.ph === 'lobby';
     if (mode === 'guest' || mode === 'host') {
       if (inLobby && hud.screen !== 'lobby') { hud.show('lobby'); input.enabled = false; }
-      if (inLobby) hud.lobby(snap, myId, mode === 'host');
+      if (inLobby) { hud.lobby(snap, myId, mode === 'host'); if (hud.screen === 'lobby') showFieldChoiceThrottled(); }
       if (!inLobby && hud.screen === 'lobby') { hud.show('game'); input.enabled = true; }
     }
     if (mode !== 'menu') {
@@ -438,17 +555,51 @@ function frame(now) {
       camera.lookAt(0, 1, 0);
     }
   }
+  minimap.update(dt, snap, me, myId, mode !== 'menu' && hud.screen === 'game' && !!snap && snap.ph !== 'lobby');
   if (window.__g.cam) window.__g.cam(camera); // debugging: override the camera from the console
   glowPulse.value = 0.85 + Math.sin(time * 3) * 0.15;
   renderer.render(scene, camera);
 
-  // keep it smooth: drop the render resolution if the device struggles, then shadows
+  // keep it smooth: drop the render resolution if the device struggles, then shadows; after a long smooth spell
+  // (well above 50 fps for 10 s) step the resolution back up a little
   if (dt > 1 / 42) { slowT += dt; fastT = 0; } else { fastT += dt; if (fastT > 2) slowT = 0; }
   if (slowT > 2.5) {
     slowT = 0;
     if (pixelRatio > 0.8) { pixelRatio = Math.max(0.75, pixelRatio - 0.2); renderer.setPixelRatio(pixelRatio); resize(); }
     else if (world.sun.castShadow) { world.sun.castShadow = false; }
+    upT = -30; // do not climb straight back after slowing down
   }
+  if (dt < 1 / 55) upT += dt; else upT = Math.min(upT, 0);
+  if (upT > 10 && pixelRatio < Math.min(devicePixelRatio || 1, quality.maxPR) - 0.05) {
+    upT = 0; pixelRatio = Math.min(pixelRatio + 0.1, quality.maxPR); renderer.setPixelRatio(pixelRatio); resize();
+  }
+  perfMeter(dt);
+}
+
+// ---------- speed / connection readout (menu checkbox) ----------
+let upT = 0;
+const perf = { on: false, n: 0, sum: 0, worst: 0, t: 0, snaps: 0, lastSnap: 0, relay: null };
+try { perf.on = localStorage.getItem('sg_perf') === '1'; } catch (_) { /* private mode */ }
+$('chkPerf').checked = perf.on;
+$('chkPerf').onchange = () => { perf.on = $('chkPerf').checked; try { localStorage.setItem('sg_perf', perf.on ? '1' : '0'); } catch (_) { /* private mode */ } };
+getIce().then((ice) => { perf.relay = ice.relay; });
+function perfMeter(dt) {
+  const el = $('perf');
+  const show = perf.on && mode !== 'menu';
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+  perf.n++; perf.sum += dt; perf.worst = Math.max(perf.worst, dt); perf.t += dt;
+  if (snap && snap.n !== perf.lastSnap) { perf.lastSnap = snap.n; perf.snaps++; }
+  if (perf.t < 1) return;
+  const fps = perf.n / perf.sum, info = renderer.info.render;
+  const net = mode === 'guest' ? `net   ${perf.snaps} updates/s from host` : mode === 'host' ? `net   hosting, ${hostNet ? hostNet.conns.size : 0} guest(s)` : 'net   solo';
+  el.textContent = `fps   ${fps.toFixed(0)} (worst frame ${(perf.worst * 1000).toFixed(0)} ms)
+` +
+    `res   ${pixelRatio.toFixed(2)}x · shadows ${world.sun.castShadow ? 'on' : 'off'} · ${info.calls} draws
+` +
+    `${net}
+relay ${perf.relay == null ? '…' : perf.relay ? 'on (Cloudflare TURN)' : 'off (direct only)'}`;
+  perf.n = perf.sum = perf.worst = perf.t = perf.snaps = 0;
 }
 
 // A background tab stops animation frames, which would freeze the match for every guest.

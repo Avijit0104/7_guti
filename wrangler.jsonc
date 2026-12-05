@@ -1,0 +1,11 @@
+// Cloudflare deploy settings (Workers & Pages builds this on every push to main).
+// The site is the static files in this folder; worker.js only answers /api/turn (TURN relay credentials).
+{
+  "name": "7-guti",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
+}

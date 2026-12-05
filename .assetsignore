@@ -1,0 +1,15 @@
+# files in this folder that are not part of the website
+.git
+.gitignore
+.assetsignore
+.claude
+node_modules
+worker.js
+wrangler.jsonc
+package.json
+package-lock.json
+models_src
+references
+tools
+ai.md
+game_concept.txt
