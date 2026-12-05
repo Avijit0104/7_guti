@@ -134,10 +134,11 @@ function scatterObstacles(list, n, minR, fx, fz, seed) {
 
 // Set the field size and obstacle layout. Everything reads C.FIELD_X / C.FIELD_Z / OBSTACLES, so the host and every
 // guest call this with the same values (the host sends them in each snapshot) and get the same field.
-// Longest one player may hold the ball during the scramble, by players per team (seconds).
-// When it runs out the ball drops from their hand and they cannot pick it up again for C.BALL_LOCK seconds.
-export const HOLD_MAX = { 2: 240, 3: 180, 4: 150, 5: 120 }; // 4 / 3 / 2.5 / 2 minutes; 6 or 7 a side: 1.5 minutes
-export const holdMax = (teamSize) => HOLD_MAX[teamSize] || 90;
+// Longest one player may hold the ball during the scramble (seconds): the 6-minute rebuild time shared out between
+// the players of a team, plus 10 seconds. 2 a side 3:10, 3 a side 2:10, 4 a side 1:40, 5 a side 1:22, 6 a side 1:10,
+// 7 a side 1:01. When it runs out the ball drops from their hand and they cannot pick it up again for C.BALL_LOCK seconds.
+export const HOLD_EXTRA = 10;
+export const holdMax = (teamSize) => Math.round(C.SCRAMBLE_TIME / teamSize + HOLD_EXTRA);
 
 export function applyField(size, layout) {
   const f = FIELDS[size] ? size : 'normal', l = LAYOUTS[layout] ? layout : 'village';

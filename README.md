@@ -27,7 +27,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
    - **Attackers' Goal**: Rush into the field, pick up the scattered stones, and rebuild the tower in the correct order (largest first).
    - **Setting a stone takes time**: walking into the base circle is not enough. The carrier must stay in the circle while the place timer fills: 1.5 s for the bottom stone, 0.1 s more for each stone higher (2.1 s for the top one). They kneel down to set it, and the ring around the stack fills up for everyone to see. Stepping out drains the timer (twice as fast as it fills); getting hit drops the stone and the next try starts from zero.
    - **Defenders' Goal**: Retrieve the ball and eliminate attacking players by hitting them directly with throws before the tower is completed.
-   - **No stalling with the ball**: one player may hold the ball for at most 4 minutes (2 a side), 3 minutes (3 a side), 2½ minutes (4 a side), 2 minutes (5 a side) or 1½ minutes (6 or 7 a side). The holder sees how long is left; when time is up the ball drops from their hand and they cannot pick it up again for 5 seconds (a team-mate can).
+   - **No stalling with the ball**: one player may hold the ball for at most the 6 minutes shared out between the team's players, plus 10 seconds: 3:10 (2 a side), 2:10 (3 a side), 1:40 (4 a side), 1:22 (5 a side), 1:10 (6 a side), 1:01 (7 a side). The holder sees how long is left; when time is up the ball drops from their hand and they cannot pick it up again for 5 seconds (a team-mate can).
    - Attackers can hide behind obstacles (haystacks, trees, wells, clay pots) to dodge incoming throws.
 4. **Scoring & Victory**:
    - A round is worth points based on how many stones were knocked down:
