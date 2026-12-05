@@ -1,7 +1,7 @@
 // The authoritative game. Runs on the host only (solo play = host with no guests).
 // No DOM and no three.js in here, so it can also be run headless in Node for testing.
 import * as CANNON from '../vendor/cannon-es.js';
-import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, FIELD, applyField, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, roundPoints, r2, r3 } from './config.js';
+import { C, CHAR_COUNT, clampToLine, STONES, OBSTACLES, FIELD, applyField, stackY, clampToField, pushOutOfStack, pushOutOfObstacles, handPos, placeTime, inBase, stonesKnocked, roundPoints, holdMax, r2, r3 } from './config.js';
 import { updateBots } from './bots.js';
 
 // Match statistics per player, for the MVP of each team and the records kept on each device.
@@ -47,7 +47,7 @@ export class Sim {
       this.players.push({
         id: i, name: BOT_NAMES[i % BOT_NAMES.length], team: i % 2, bot: true, conn: null,
         x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, mv: 0, vx: 0, vz: 0, px: 0, pz: 0,
-        alive: true, carry: -1, thr: 0, tp: 0, cd: 0, callT: -99, ai: {}, char: botChar(i),
+        alive: true, carry: -1, thr: 0, tp: 0, cd: 0, callT: -99, ballLock: -99, ai: {}, char: botChar(i),
         outT: 0, bench: false, emoteT: -99, st: newStats(),
       });
     }
@@ -112,7 +112,7 @@ export class Sim {
     });
     ball.addShape(new CANNON.Sphere(C.BALL_R));
     world.addBody(ball);
-    this.ball = { body: ball, holder: -1, live: false, thrower: -1, throwTime: -9, prev: new CANNON.Vec3(), prevVel: new CANNON.Vec3() };
+    this.ball = { body: ball, holder: -1, holdT: 0, live: false, thrower: -1, throwTime: -9, prev: new CANNON.Vec3(), prevVel: new CANNON.Vec3() };
     ball.addEventListener('collide', (e) => {
       if (e.body === this.ground) { this.ball.live = false; this._bounce = true; return; }
       if (e.body.stoneIdx !== undefined) {
@@ -268,7 +268,7 @@ export class Sim {
   // ---------- ball ----------
   _holdBall(id) {
     const b = this.ball;
-    b.holder = id; b.live = false;
+    b.holder = id; b.live = false; b.holdT = 0;
     b.body.collisionFilterMask = id >= 0 ? 0 : (G_GROUND | G_STONE);
     b.body.velocity.setZero(); b.body.angularVelocity.setZero();
     if (id >= 0) { this.players[id].ai.hold = 0; this.players[id].callT = -99; }
@@ -293,6 +293,20 @@ export class Sim {
   }
 
   // ---------- stones ----------
+  // Held the ball too long: it falls out of the hand, a little forward, and that player cannot pick it up again
+  // for C.BALL_LOCK seconds (a team-mate can).
+  _forceDrop() {
+    const b = this.ball, p = this.players[b.holder];
+    const h = handPos(p);
+    this._holdBall(-1);
+    b.body.position.set(h[0], h[1], h[2]);
+    b.body.velocity.set(-Math.sin(p.yaw) * 2.5, 1.5, -Math.cos(p.yaw) * 2.5);
+    b.prev.copy(b.body.position);
+    b.thrower = p.id; b.throwTime = this.time;
+    p.ballLock = this.time + C.BALL_LOCK;
+    this.emit('holdout', { id: p.id });
+  }
+
   grab(p) {
     if (this.phase !== 'scramble' || p.team !== this.attackTeam || !p.alive) return;
     if (p.cd > 0) return; // ignore a second tap right after picking up / dropping
@@ -502,6 +516,7 @@ export class Sim {
       }
     } else if (this.phase === 'scramble') {
       this.timer -= dt; this.scrambleT += dt;
+      if (ball.holder >= 0) { ball.holdT += dt; if (ball.holdT >= holdMax(this.teamSize)) this._forceDrop(); }
     } else if (this.phase === 'roundEnd') {
       this.phaseT -= dt;
       if (this.phaseT <= 0) {
@@ -592,6 +607,7 @@ export class Sim {
         for (const p of this.players) {
           if (!p.alive || p.team === this.attackTeam) continue;
           if (p.id === ball.thrower && this.time - ball.throwTime < 0.7) continue;
+          if (this.time < p.ballLock) continue; // dropped it for holding too long
           if (this.time - ball.throwTime < 0.25) continue;
           const d = Math.hypot(bp.x - p.x, bp.z - p.z);
           if (d < bd && bp.y - p.y < 2.1) { bd = d; best = p; }
@@ -622,6 +638,7 @@ export class Sim {
       p: this.players.map((p) => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), r2(p.mv),
         (p.alive ? 1 : 0) | (p.bot ? 2 : 0) | (this.time - p.callT < C.CALL_TIME ? 4 : 0) | (p.bench ? 8 : 0) | (this.time - p.emoteT < EMOTE_TIME ? 16 : 0), p.carry, p.thr, p.tp, p.name, p.char]),
       b: [r2(b.position.x), r2(b.position.y), r2(b.position.z), this.ball.holder, this.ball.live ? 1 : 0],
+      hl: this.phase === 'scramble' && this.ball.holder >= 0 ? Math.max(0, Math.ceil(holdMax(this.teamSize) - this.ball.holdT)) : -1, // seconds the holder has left
       s: this.stones.map((st) => {
         const q = st.body.quaternion, p = st.body.position;
         return [r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), st.state === 'loose' ? 1 : st.state === 'carried' ? 2 : 0, st.carrier];

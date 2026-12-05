@@ -3,6 +3,9 @@ import { TEAMS, placeTime, inBase } from './config.js';
 import { P } from './view.js';
 import { CHARACTER_NAMES } from './cast.js';
 
+// 360 -> '6:00', 75 -> '1:15', 9 -> '9'
+const clock = (v) => (v >= 60 ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}` : String(v));
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -104,7 +107,7 @@ export class Hud {
     this._set('scB', snap.sc[1], (v) => { e.scB.textContent = v; });
     this._set('at', snap.ph === 'lobby' ? -1 : snap.at, (v) => e.sides.forEach((s, i) => s.classList.toggle('attack', i === v)));
     const showTime = snap.ph === 'scramble' || (snap.ph === 'throw' && !snap.fl);
-    this._set('tm', showTime ? snap.tm : '–', (v) => { e.timer.textContent = v; e.timer.classList.toggle('low', v !== '–' && v <= 10 && snap.ph === 'scramble'); });
+    this._set('tm', showTime ? snap.tm : '–', (v) => { e.timer.textContent = v === '–' ? v : clock(v); e.timer.classList.toggle('low', v !== '–' && v <= 10 && snap.ph === 'scramble'); });
     this._set('pc', snap.ph === 'scramble' || snap.ph === 'roundEnd' ? snap.pc : 0, (v) => e.pips.forEach((p, i) => p.classList.toggle('on', i < v)));
 
     let role = '';
@@ -130,6 +133,8 @@ export class Hud {
         } else if (hasBall) {
           const caller = snap.p.find((r) => r[P.ID] !== myId && r[P.TEAM] === me[P.TEAM] && (r[P.FLAGS] & 5) === 5);
           role = caller ? `${caller[P.NAME]} is calling for the ball — pass or throw!` : 'You have the ball — throw it at an attacker!';
+          if (snap.hl >= 0 && snap.hl <= 30) role = `Throw or pass now: the ball drops from your hand in ${snap.hl} s`;
+          else if (snap.hl > 30) role += ` (you can hold it ${clock(snap.hl)} more)`;
         } else role = snap.b[3] >= 0 ? 'A team-mate has the ball — CALL for it when you are close to a runner' : 'Get the ball!';
       }
     }

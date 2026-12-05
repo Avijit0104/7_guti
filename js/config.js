@@ -25,7 +25,8 @@ export const C = {
   PLACE_STEP: 0.1,       // (a taller stack needs steadier hands: the top stone takes 2.1 s)
   PLACE_MULT: 0.4,       // speed multiplier while setting a stone down (careful steps, no running laps round the stack)
   STACK_BLOCK_R: 0.6,    // players cannot walk through the stack
-  SCRAMBLE_TIME: 160,
+  SCRAMBLE_TIME: 360,    // 6 minutes for the attackers to rebuild the stack (every field size)
+  BALL_LOCK: 5,          // after a forced drop, that player cannot pick the ball up again for this many seconds
   CALL_TIME: 2.5,        // seconds a call for the ball stays active
   THROW_TIME: 14,
   ROUND_END_TIME: 5,
@@ -94,9 +95,9 @@ const VILLAGE = [
 
 // ---------- field size and layout (chosen before a match) ----------
 export const FIELDS = {
-  small: { name: 'Small', x: 30, z: 23, time: 120 },   // 60 x 46 m, quick games
-  normal: { name: 'Normal', x: 45, z: 35, time: 160 }, // 90 x 70 m
-  big: { name: 'Big', x: 60, z: 46, time: 200 },       // 120 x 92 m
+  small: { name: 'Small', x: 30, z: 23 },   // 60 x 46 m, quick games
+  normal: { name: 'Normal', x: 45, z: 35 }, // 90 x 70 m
+  big: { name: 'Big', x: 60, z: 46 },       // 120 x 92 m
 };
 export const LAYOUTS = {
   village: 'Village',  // the hand-placed obstacles (more on a big field)
@@ -133,11 +134,16 @@ function scatterObstacles(list, n, minR, fx, fz, seed) {
 
 // Set the field size and obstacle layout. Everything reads C.FIELD_X / C.FIELD_Z / OBSTACLES, so the host and every
 // guest call this with the same values (the host sends them in each snapshot) and get the same field.
+// Longest one player may hold the ball during the scramble, by players per team (seconds).
+// When it runs out the ball drops from their hand and they cannot pick it up again for C.BALL_LOCK seconds.
+export const HOLD_MAX = { 2: 240, 3: 180, 4: 150, 5: 120 }; // 4 / 3 / 2.5 / 2 minutes; 6 or 7 a side: 1.5 minutes
+export const holdMax = (teamSize) => HOLD_MAX[teamSize] || 90;
+
 export function applyField(size, layout) {
   const f = FIELDS[size] ? size : 'normal', l = LAYOUTS[layout] ? layout : 'village';
   FIELD.size = f; FIELD.layout = l;
   const F = FIELDS[f];
-  C.FIELD_X = F.x; C.FIELD_Z = F.z; C.SCRAMBLE_TIME = F.time;
+  C.FIELD_X = F.x; C.FIELD_Z = F.z;
   const inside = (o) => Math.abs(o.x) <= F.x - 3 && Math.abs(o.z) <= F.z - 3;
   const list = [];
   if (l === 'open') list.push(...VILLAGE.slice(0, 8).filter(inside));

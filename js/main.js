@@ -150,6 +150,7 @@ function handleEvent(e) {
       if (e.to === myId) { hud.feed(`${tag(e.id)} is calling for the ball`); sfx.catch(); }
       else if (mine) hud.feed('You called for the ball');
       break;
+    case 'holdout': if (mine) { hud.banner('Held too long!<small>The ball dropped. You can pick it up again in a few seconds</small>', 2.4); buzz(60); } else hud.feed(`${tag(e.id)} held the ball too long and dropped it`); break;
     case 'place': sfx.place(); hud.feed(`${tag(e.id)} placed stone ${e.i + 1} of 7`); break;
     case 'out': sfx.out(); if (mine) hud.banner('You are out!<small>Hit by the ball</small>'); else hud.feed(`${tag(e.id)} is out${e.by >= 0 ? ' — hit by ' + tag(e.by) : ''}`); break;
     case 'roundEnd': {
