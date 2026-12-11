@@ -409,6 +409,15 @@ function showFieldChoice() {
 showFieldChoice();
 
 // ---------- menu wiring ----------
+// the Friend's Night hub passes the player's name as #name=… (never sent to a server): remember it
+(function nameFromHub() {
+  const m = /(?:^#|&)name=([^&]*)/.exec(location.hash);
+  if (!m) return;
+  let name = '';
+  try { name = decodeURIComponent(m[1]).replace(/\s+/g, ' ').trim().slice(0, 14); } catch (_) { /* bad encoding */ }
+  if (name) { try { localStorage.setItem('sg_name', name); } catch (_) { /* private mode */ } }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
 try { $('inName').value = localStorage.getItem('sg_name') || ''; } catch (_) { /* private mode */ }
 const roomParam = new URLSearchParams(location.search).get('room');
 if (roomParam) $('inCode').value = roomParam.toUpperCase().slice(0, 5);
