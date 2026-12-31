@@ -57,6 +57,18 @@ export const CAST = [
   { name: 'Priyanka', bn: 'প্রিয়াঙ্কা', base: 'girl', body: 'BodySkirt', skin: 0xefc4a4, brows: 0x3a271d, h: 1.39,
     hairdo: { cap: 'girl', pony: true, ribbon: 0xd8283a, color: HAIR },
     pieces: { Tee: [0xf1e4c8, 0xfdfdfd, 'jacket'], Sleeves: [0xf1e4c8, 0, 'plain'], Collar: [0xf1e4c8, 0, 'plain'], Frock: [0xd8283a, 0xffffff, 'dots', 14, 'hem'], Sneakers: [0xffffff, 0xd8283a, 'plain'] } },
+  // Panka: a red and cream checked shirt, dark navy trousers, short hair
+  { name: 'Panka', bn: 'পাঙ্কা', base: 'boy', body: 'Body', skin: 0xdca580, brows: 0x3a271d, h: 1.41,
+    hairdo: { cap: 'crop', part: 1, color: HAIR },
+    pieces: { Tee: [0xc62f2f, 0xf3dcd2, 'check', 10, 'buttons'], Collar: [0xc62f2f, 0xf3dcd2, 'check', 10], Trousers: [0x23283a, 0, 'plain'], Sneakers: [0x2a2a2a, 0xdedede, 'plain'] } },
+  // Bubai: a yellow tee with navy stripes, slate shorts
+  { name: 'Bubai', bn: 'বুবাই', base: 'boy', body: 'Body', skin: 0xe9b996, brows: 0x3a271d, h: 1.33,
+    hairdo: { cap: 'crop', fringe: true, color: HAIR },
+    pieces: { Tee: [0xf0c419, 0x1e3a7a, 'hstripe', 16], Shorts: [0x3a4458, 0, 'plain'], Sneakers: [0xf0c419, 0xffffff, 'plain'] } },
+  // Mou: a mustard frock with little white flowers, two plaits with green ribbons
+  { name: 'Mou', bn: 'মৌ', base: 'girl', body: 'BodySkirt', skin: 0xe6b38f, brows: 0x3a271d, h: 1.32,
+    hairdo: { cap: 'girl', plaits: 2, ribbon: 0x1f9a62, color: HAIR },
+    pieces: { Tee: [0xfbe6a2, 0, 'plain'], Frock: [0xe8a91c, 0xfffdf4, 'floral', 13, 'hem'], Sneakers: [0xffffff, 0xe8a91c, 'plain'] } },
 ];
 
 export const BOT_NAMES = CAST.map((c) => c.name);

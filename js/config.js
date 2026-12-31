@@ -39,7 +39,7 @@ export const C = {
 };
 
 // Number of selectable characters (js/kid.js has the list). Kept here so the game logic needs no 3D code.
-export const CHAR_COUNT = 11; // the kids in js/kids/cast.js
+export const CHAR_COUNT = 14; // the kids in js/kids/cast.js
 
 export const TEAMS = [
   { name: 'Red', color: 0xe2483d, css: '#ff5a4d' },

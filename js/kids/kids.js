@@ -38,8 +38,8 @@ const SKIN_BRIGHT = 1.0;
 const SKIN_NORM = 'vec3(2.48, 5.38, 11.66)';
 
 let lib = null;
-const CLOTHES_V = 2; // bump when tools/mh/build_clothes.py is run again
-const HEADS_V = 17; // bump when tools/mh/build_heads.py is run again
+const CLOTHES_V = 3; // bump when tools/mh/build_clothes.py is run again
+const HEADS_V = 18; // bump when tools/mh/build_heads.py is run again
 
 // ------------------------------------------------------------------------------------------------ loading
 export function loadKids(base = 'models/chars/', onProgress) {

@@ -40,13 +40,18 @@ KIDS = [  # gender 0 girl / 1 boy, age mix, race mix (caucasian, asian, african)
   dict(name='Koli', g=0, baby=0.20, race=(0.52, 0.33, 0.15), skin=0xe4b08c, lips=0xc06660, iris=0x3a2214,
        t={'head/head-oval': 0.45, 'head/head-invertedtriangular': 0.15, 'nose/nose-point-up': 0.15, 'mouth/mouth-scale-horiz-decr': 0.1, **SLIM}),
   dict(name='Priyanka', g=0, baby=0.16, race=(0.56, 0.31, 0.13), skin=0xefc4a4, lips=0xc96f66, iris=0x40261a,
-       t={'head/head-oval': 0.5, 'mouth/mouth-cupidsbow-incr': 0.3, 'nose/nose-scale-horiz-decr': 0.25, 'eyebrows/eyebrows-angle-up': 0.15, **SLIM}),
+       t={'head/head-oval': 0.5, 'mouth/mouth-cupidsbow-incr': 0.3, 'nose/nose-scale-horiz-decr': 0.25, 'eyebrows/eyebrows-angle-up': 0.15, **SLIM}),  dict(name='Panka', g=1, baby=0.15, race=(0.48, 0.32, 0.2), skin=0xdca580, lips=0xac604f, iris=0x382214,
+       t={'head/head-square': 0.25, 'nose/nose-scale-horiz-incr': 0.15, 'eyebrows/eyebrows-angle-down': 0.1, **SLIM}),
+  dict(name='Bubai', g=1, baby=0.2, race=(0.53, 0.32, 0.15), skin=0xe9b996, lips=0xb6695a, iris=0x42291a,
+       t={'head/head-round': 0.25, 'nose/nose-point-up': 0.2, 'mouth/mouth-scale-horiz-incr': 0.1, **SLIM}),
+  dict(name='Mou', g=0, baby=0.2, race=(0.54, 0.33, 0.13), skin=0xe6b38f, lips=0xc26a60, iris=0x3c2416,
+       t={'head/head-oval': 0.45, 'nose/nose-scale-horiz-decr': 0.2, 'mouth/mouth-upperlip-volume-incr': 0.15, **SLIM}),
 ]
 # MakeHuman's own CC0 hair and eyebrows (public/models/makehuman), fitted to each kid's head
-HAIR = ['short02', 'braid01', 'short02', 'braid01', 'short03', 'bob02', 'long01', 'short03', 'short03', 'bob01', 'ponytail01']
+HAIR = ['short02', 'braid01', 'short02', 'braid01', 'short03', 'bob02', 'long01', 'short03', 'short03', 'bob01', 'ponytail01', 'short01', 'short04', 'braid01']
 # per kid: extra volume (dm, most on top, so short hair stands off the head instead of looking painted on) and a mirrored parting
-HAIRX = [dict(), dict(), dict(vol=0.03, mirror=1), dict(vol=0.05, mirror=1), dict(vol=0.05, mirror=1), dict(), dict(), dict(), dict(vol=0.06), dict(), dict()]
-BROW = ['eyebrow010', 'eyebrow008', 'eyebrow004', 'eyebrow008', 'eyebrow010', 'eyebrow002', 'eyebrow008', 'eyebrow004', 'eyebrow011', 'eyebrow006', 'eyebrow003']
+HAIRX = [dict(), dict(), dict(vol=0.03, mirror=1), dict(vol=0.05, mirror=1), dict(vol=0.05, mirror=1), dict(), dict(), dict(), dict(vol=0.06), dict(), dict(), dict(vol=0.04), dict(vol=0.05, mirror=1), dict(mirror=1)]
+BROW = ['eyebrow010', 'eyebrow008', 'eyebrow004', 'eyebrow008', 'eyebrow010', 'eyebrow002', 'eyebrow008', 'eyebrow004', 'eyebrow011', 'eyebrow006', 'eyebrow003', 'eyebrow001', 'eyebrow005', 'eyebrow007']
 MHA = os.environ.get('MH_ASSETS', os.path.join(os.path.dirname(__file__), '../../../double_take/public/models/makehuman'))
 COMMON = {  # every kid: a gentle smile, a little bigger eyes, soft cheeks
   'mouth/mouth-angles-up': 0.72, 'mouth/mouth-dimples-in': 0.0, 'mouth/mouth-laugh-lines-out': 0.0,
