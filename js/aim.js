@@ -26,9 +26,11 @@ function heightAt(hp, R, s, a) {
 // The throw that lands on target t {x,y,z}: a flat, quick arc for near targets, a higher one for far targets.
 // strength 0..1: 0 is the easy throw (just enough speed, a soft arc), 1 is the hardest throw the game allows
 // (fast and flat). How hard the ball meets the stack decides how many stones come off (config.js stonesKnocked).
-export function solveThrow(me, t, strength = 0) {
+// fast: a throw at a player, sent fast and flat so it gets there before they run far
+export function solveThrow(me, t, strength = 0, fast = false) {
   const hp = handPos(me), dx = t.x - hp[0], dz = t.z - hp[2], R = Math.max(0.5, Math.hypot(dx, dz));
-  const easy = Math.min(C.THROW_MAX, Math.max(C.THROW_MIN + 1, 7 + R * 0.62));
+  let easy = Math.min(C.THROW_MAX, Math.max(C.THROW_MIN + 1, 7 + R * 0.62));
+  if (fast) easy = Math.max(easy, C.THROW_MAX * 0.8);
   let s = easy + (C.THROW_MAX - easy) * Math.pow(Math.max(0, Math.min(1, strength)), 1.8), a = 0.15;
   for (let tries = 0; tries < 8; tries++) {
     // the low arc: height at R rises with the angle up to about 0.75 rad

@@ -9,6 +9,7 @@ export const C = {
   DEF_LINE: 6,           // defence line: defenders wait at least this far from the stack, on the far side
   PLAYER_H: 1.5,          // the players are children: 1.3-1.46 m tall
   PLAYER_R: 0.35,
+  HIT_PAD: 0.22,         // a thrown ball counts as hitting a kid this much outside their body, so hits feel fair
   RUN: 6.2,              // m/s
   BALL_MULT: 0.55,       // speed multiplier while holding the ball
   STONE_MULT: 0.88,      // speed multiplier while carrying a stone

@@ -565,7 +565,7 @@ function controlLocal(dt) {
       // Free aim: the point goes exactly where you steer it and never jumps onto the stack or a player.
       // The guide line (view.js) still shows in colour what the ball is heading for. A tap with no drag throws
       // at the stack on your knock turn, and otherwise straight ahead where you face.
-      const free = (x, z) => ({ x, y: 0.35, z, kind: null });
+      const free = (x, z) => ({ x, y: ph === 'scramble' ? 0.95 : 0.35, z, kind: null }); // at a player: chest high
       if (inp.pull >= 0 && !inp.dragged) {
         const st = ph === 'throw' && list.find((q) => q.kind === 'stack');
         pt = st ? free(st.x, st.z) : free(me.x - Math.sin(me.yaw) * 12, me.z - Math.cos(me.yaw) * 12);
@@ -596,7 +596,7 @@ function controlLocal(dt) {
       // stones flying. A hard throw at the stack aims a little lower, where it knocks the most stones.
       aimPulse = inp.throwHeld ? pulseAt(holdT) : 0;
       const st = strengthOf(aimPulse);
-      const sol = solveThrow(me, pt, st);
+      const sol = solveThrow(me, pt, st, ph === 'scramble'); // at players the ball goes fast and flat
       aimStrength = st;
       aimSol = sol;
       aimVel[0] = sol.v[0]; aimVel[1] = sol.v[1]; aimVel[2] = sol.v[2];

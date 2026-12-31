@@ -596,7 +596,8 @@ export class Sim {
     if (ball.holder < 0) {
       // 1) does a live ball hit an attacker?
       if (ball.live && bb.velocity.length() > 4) {
-        const R = C.PLAYER_R + C.BALL_R;
+        // a person's throw gets a little extra room; the bots already aim well, so theirs keeps the body size
+        const tb = this.players[ball.thrower], R = C.PLAYER_R + C.BALL_R + (tb && !tb.bot ? C.HIT_PAD : 0);
         outer: for (let s = 1; s <= 3; s++) {
           const f = s / 3;
           const x = ball.prev.x + (bp.x - ball.prev.x) * f;
