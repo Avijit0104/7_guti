@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="css/style.css"></head><body><div style="position:fixed;inset:0;background:linear-gradient(180deg,#e9a35a 0%,#c77a45 30%,#6b5a3a 50%,#3d3424 100%)"></div><div id="menu" class="screen start">
+  <div class="start-wrap">
+    <header class="hero">
+      <div class="hero-top">
+        <button id="btnMenuFull" class="icon-btn" aria-label="Toggle fullscreen">⛶</button>
+        <button id="btnSettings" class="icon-btn" aria-label="Settings">⚙</button>
+      </div>
+      <h1 class="logo">সাত গুটি</h1>
+      <div class="logo-sub">Sat Guti <i>·</i> Seven Stones</div>
+      <p class="tag">Break the stack. Rebuild it before the ball finds you.</p>
+    </header>
+    <div class="start-grid">
+      <section class="pick">
+        <div class="pick-stage">
+          <button id="btnCharPrev" class="arrow" aria-label="Previous character">‹</button>
+          <button id="btnChar" class="hero-char" aria-label="Choose your character">
+            <span class="glow"></span><img id="charImg" alt="" src="preview-kid.webp">
+          </button>
+          <button id="btnCharNext" class="arrow" aria-label="Next character">›</button>
+        </div>
+        <div class="pick-name"><b id="charName">Avijit</b><span id="charBn">অভিজিৎ</span></div>
+        <button id="btnCharAll" class="link">See all kids</button>
+        <label class="name-field"><span>Your name</span><input id="inName" maxlength="14" autocomplete="off" placeholder="Player" value="Avijit"></label>
+        <div id="menuRecord" class="badges"><span class="badge"><b>2/2</b><small>Wins</small></span><span class="badge"><b>1</b><small>MVP</small></span><span class="badge"><b>2</b><small>Hits</small></span><span class="badge"><b>9</b><small>Stones placed</small></span><span class="badge"><b>6/7</b><small>Best smash</small></span></div>
+      </section>
+      <section class="setup">
+        <div class="setup-card">
+          <div class="setup-row"><span>Players per team</span>
+            <div id="sizes" class="seg"><button data-n="2">2</button><button data-n="3" class="on">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button><button data-n="7">7</button></div></div>
+          <div class="setup-row"><span>Field</span><div id="fieldSize" class="seg"><button>Small</button><button>Normal</button><button class="on">Big</button></div></div>
+          <div class="setup-row"><span>Obstacles</span><div id="fieldLayout" class="seg"><button>Village</button><button>Open</button><button class="on">Dense</button></div></div>
+        </div>
+        <button id="btnSolo" class="cta">Play now <small>with bots</small></button>
+        <div class="room-row">
+          <button id="btnCreate" class="cta2">Create room</button>
+          <div class="join-box"><input id="inCode" maxlength="5" autocomplete="off" placeholder="CODE"><button id="btnJoin">Join</button></div>
+        </div>
+        <p id="menuMsg" class="msg"></p>
+      </section>
+    </div>
+  </div>
+  <div id="menuSettings" class="sheet hidden" role="dialog" aria-label="Settings">
+    <div class="sheet-card">
+      <div class="sheet-head"><b>Settings</b><button id="btnSettingsClose" class="icon-btn" aria-label="Close">✕</button></div>
+      <label class="switch"><input type="checkbox" id="chkPerf"><i></i><span>Show speed and connection<small>FPS and ping, for testing on phones</small></span></label>
+      <details class="howto">
+      <summary>How to play</summary>
+      <ul>
+        <li>Attackers take turns throwing the ball at the stack of 7 stones. How hard the ball hits decides how many stones fall. Tap THROW for a quick, easy throw. Hold it and a thin ring closes in on the target: let go as it closes for a hard throw (Perfect! usually sends all 7 flying). Drag while holding to pick another target; slide back onto THROW to cancel. On a computer, hold the mouse button, point the crosshair and let go as the ring closes.</li>
+        <li>A soft hit knocks off only the top stones. A hard, low hit sends all 7 flying.</li>
+        <li>Until the ball touches the stack, attackers stay behind the throw line and defenders behind their own line on the far side.</li>
+        <li>When the stack breaks, attackers must rebuild it: biggest stone first.</li>
+        <li>Setting a stone on the stack takes time: stay in the base circle until the ring fills (1.5 s for the bottom stone, a little longer for each stone higher). Stepping out drains it; getting hit drops the stone.</li>
+        <li>Defenders grab the ball and throw it at attackers. A direct hit puts that player out.</li>
+        <li>The attackers have 6 minutes to rebuild. Nobody can hold the ball forever: 6 minutes divided by the players per team, plus 10 seconds (3:10 with 2 a side, 2:10 with 3, 1:40 with 4, 1:22 with 5, 1:10 with 6, 1:01 with 7). Then it drops from your hand.</li>
+        <li>Hay, wells, pots and trees block the ball. Runners can hide behind them.</li>
+        <li>Points depend on how many stones were knocked down: 1–2 stones = 1 point, 3–4 = 2, 5–6 = 3, all 7 = 4. The attackers win them by rebuilding the stack; the defenders win the same points by putting every attacker out (or if time runs out).</li>
+        <li>Out players walk off and wait behind the throw line until the round ends.</li>
+        <li>First team to 7 points wins. The result shows an MVP for each team.</li>
+        <li>The host chooses the field size and how many obstacles there are.</li>
+        <li>The minimap (top right) shows the next stone the stack needs; tap it (or press M) to see the whole field. 🙌 (or T) celebrates.</li>
+      </ul>
+    </details>
+    </div>
+  </div>
+</div>
+
+</body></html>
