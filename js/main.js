@@ -223,7 +223,7 @@ function showMenuRecord() {
   const r = loadRecord();
   if (!r.played) { el.innerHTML = ''; return; }
   const b = (v, l) => `<span class="badge"><b>${v}</b><small>${l}</small></span>`;
-  el.innerHTML = b(`${r.wins}/${r.played}`, 'Wins') + b(r.mvp, 'MVP') + b(r.hits, 'Hits') + b(r.placed, 'Stones placed') + b(`${r.best}/7`, 'Best smash');
+  el.innerHTML = b(`${r.wins}/${r.played}`, 'Wins') + b(r.mvp, 'MVP') + b(r.hits, 'Hits') + b(r.placed, 'Placed') + b(`${r.best}/7`, 'Best');
 }
 showMenuRecord();
 

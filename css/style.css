@@ -356,4 +356,26 @@ details summary { color: var(--muted); }
   .cta { padding: 11px; font-size: 17px; } .setup-card { padding: 8px 10px; gap: 6px; } .setup-row .seg button { padding: 5px 9px; }
   .badge { min-width: 48px; padding: 3px 6px; } .badge b { font-size: 13px; }
 }
+/* compact pick card: the kid on the left, name and record beside, so Play now fits on one phone screen */
+.hero { text-align: left; padding-left: 2px; }
+.logo { margin-top: 4px; font-size: 46px; }
+.pick { display: grid; grid-template-columns: 138px 1fr; grid-template-areas: "stage name" "stage all" "stage field" "badges badges";
+  align-items: center; justify-items: start; column-gap: 12px; row-gap: 4px; padding: 10px 14px 12px; }
+.pick-stage { grid-area: stage; position: relative; width: 138px; gap: 0; }
+.pick-stage .arrow { position: absolute; bottom: 6px; width: 34px; height: 34px; font-size: 20px; z-index: 1; background: rgba(14,12,18,.7); }
+#btnCharPrev { left: -4px; } #btnCharNext { right: -4px; }
+.hero-char { width: 120px; height: 160px; }
+.hero-char .glow { width: 120px; }
+.pick-name { grid-area: name; flex-wrap: wrap; row-gap: 0; align-self: end; }
+#btnCharAll { grid-area: all; padding-left: 0; }
+.pick .name-field { grid-area: field; flex-direction: column; align-items: stretch; gap: 3px; margin: 0; align-self: start; }
+.pick .badges { grid-area: badges; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin-top: 6px; }
+.pick .badges::-webkit-scrollbar { display: none; }
+.badge { flex: 1 0 auto; min-width: 52px; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .pick { grid-template-columns: 104px 1fr; padding: 8px 10px 10px; }
+  .pick-stage { width: 104px; } .hero-char { width: 92px; height: 122px; } .pick-stage .arrow { width: 30px; height: 30px; font-size: 18px; }
+  .pick .badges { margin-top: 2px; } .badge small { font-size: 9px; }
+  .hero .tag { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .start-wrap, .hero-char img.swap, .sheet-card { animation: none; } }
