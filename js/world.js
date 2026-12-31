@@ -1,7 +1,9 @@
-// The scenery: sky, ground, playing field markings, village huts, trees, fence, lights.
+// The scenery: a para ground at golden hour. Sky, ground, field markings, trees, lights here; the houses, rok,
+// banyan, pond, wall, cycles and the kids watching in para.js.
 // Everything is generated in code, so there are no image or model files to load.
 import * as THREE from '../vendor/three.module.min.js';
 import { C, OBSTACLES } from './config.js';
+import { buildPara } from './para.js';
 
 function rng(seed) { // small deterministic random so the village looks the same for everyone
   let s = seed >>> 0;
@@ -45,7 +47,7 @@ function canvasTex(w, h, draw, repeat) {
 function grassTexture() {
   const r = rng(7);
   return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#5c9a3a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7f9a42'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) { // soft clumps of lighter and darker grass
       const x = r() * w, y = r() * h, rad = 30 + r() * 90, light = r() < 0.5;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
@@ -145,15 +147,15 @@ function sky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
-      top: { value: new THREE.Color(0x2a6fc9) }, mid: { value: new THREE.Color(0x8cc4ee) },
-      hor: { value: new THREE.Color(0xfbe2b6) }, sun: { value: new THREE.Vector3(-0.62, 0.46, 0.38).normalize() },
+      top: { value: new THREE.Color(0x3a63a8) }, mid: { value: new THREE.Color(0xe8b98e) },
+      hor: { value: new THREE.Color(0xffc681) }, sun: { value: new THREE.Vector3(-0.86, 0.22, 0.46).normalize() },
     },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `varying vec3 d; uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sun;
       void main(){ float h = max(d.y, 0.0);
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.22, h)); c = mix(c, top, smoothstep(0.18, 0.75, h));
         float s = max(dot(normalize(d), sun), 0.0);
-        c += vec3(1.0,0.86,0.58) * (pow(s, 700.0) * 2.4 + pow(s, 18.0) * 0.32 + pow(s, 4.0) * 0.08);
+        c += vec3(1.0,0.78,0.45) * (pow(s, 600.0) * 2.8 + pow(s, 14.0) * 0.45 + pow(s, 3.0) * 0.12);
         gl_FragColor = vec4(c, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 12), mat);
@@ -163,17 +165,17 @@ function sky() {
 
 export function buildWorld(scene, quality) {
   const r = rng(2024);
-  scene.background = new THREE.Color(0xfbe2b6);
-  scene.fog = new THREE.Fog(0xf1dfbd, 70, 360);
+  scene.background = new THREE.Color(0xffc681);
+  scene.fog = new THREE.Fog(0xf0c290, 60, 330);
   scene.add(sky());
 
   // lights
-  // late afternoon: a warm, low sun with long soft shadows, and cool blue light from the sky
-  const hemi = new THREE.HemisphereLight(0xc4ddff, 0x7a6644, 0.95);
+  // golden hour: a low orange sun with long shadows, a soft blue sky light and warm light bounced off the dust
+  const hemi = new THREE.HemisphereLight(0xb9cdf0, 0x8a6840, 0.9);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe4bc, 2.55);
-  sun.position.set(-30, 26, 19);
-  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.35); // a soft back light, so faces in shadow are not flat
+  const sun = new THREE.DirectionalLight(0xffc98c, 2.7);
+  sun.position.set(-40, 13, 21);
+  const fill = new THREE.DirectionalLight(0xa9c2f0, 0.42); // a soft back light, so faces in shadow are not flat
   fill.position.set(24, 14, -20);
   scene.add(fill);
   sun.castShadow = quality.shadows;
@@ -194,7 +196,7 @@ export function buildWorld(scene, quality) {
   scene.add(grass);
 
   // far hills and clouds
-  const hillMat = new THREE.MeshLambertMaterial({ color: 0x6b9a5e });
+  const hillMat = new THREE.MeshLambertMaterial({ color: 0x7f8f5a });
   const hills = new THREE.InstancedMesh(lumpy(2, 3), hillMat, 16);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2 + r() * 0.2, d = 190 + r() * 60;
@@ -211,7 +213,7 @@ export function buildWorld(scene, quality) {
   scene.add(clouds);
 
   // everything that depends on the field size and obstacle layout lives in one group, rebuilt when they change
-  let group = null;
+  let group = null, crowd = null;
   const rebuild = () => {
     if (group) {
       scene.remove(group);
@@ -222,14 +224,14 @@ export function buildWorld(scene, quality) {
       });
     }
     group = new THREE.Group();
-    buildField(group, quality, set);
+    crowd = buildField(group, quality, set);
     scene.add(group);
     sc.left = -(C.FIELD_X + 10); sc.right = C.FIELD_X + 10; sc.top = C.FIELD_Z + 12; sc.bottom = -(C.FIELD_Z + 12);
     sc.far = 70 + C.FIELD_X * 1.5;
     sc.updateProjectionMatrix();
   };
   rebuild();
-  return { sun, clouds, rebuild };
+  return { sun, clouds, rebuild, get crowd() { return crowd; } };
 }
 
 function buildField(scene, quality, set) {
@@ -241,25 +243,7 @@ function buildField(scene, quality, set) {
   field.rotation.x = -Math.PI / 2; field.position.y = 0.01; field.receiveShadow = true;
   scene.add(field);
 
-  // bamboo fence around the field
   const fx = C.FIELD_X + 2.6, fz = C.FIELD_Z + 2.6;
-  const posts = [];
-  for (let x = -fx; x <= fx + 0.01; x += 2.08) { posts.push([x, -fz], [x, fz]); }
-  for (let z = -fz + 2.08; z < fz - 0.01; z += 2.08) { posts.push([-fx, z], [fx, z]); }
-  const bamboo = new THREE.MeshLambertMaterial({ color: 0xc2a25a });
-  const postIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.065, 1.25, 6), bamboo, posts.length);
-  posts.forEach(([x, z], i) => set(postIM, i, x, 0.62, z, (r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08, 1, 0.9 + r() * 0.2, 1));
-  postIM.castShadow = true;
-  scene.add(postIM);
-  const railIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 5), bamboo, 8);
-  let ri = 0;
-  for (const y of [0.45, 0.95]) {
-    set(railIM, ri++, 0, y, -fz, 0, 0, Math.PI / 2, 1, fx * 2, 1);
-    set(railIM, ri++, 0, y, fz, 0, 0, Math.PI / 2, 1, fx * 2, 1);
-    set(railIM, ri++, -fx, y, 0, Math.PI / 2, 0, 0, 1, fz * 2, 1);
-    set(railIM, ri++, fx, y, 0, Math.PI / 2, 0, 0, 1, fz * 2, 1);
-  }
-  scene.add(railIM);
 
   // grass tufts round the field and along the fence, and flowering bushes by the fence
   {
@@ -316,6 +300,11 @@ function buildField(scene, quality, set) {
       const x = Math.cos(a) * d * 1.25, z = Math.sin(a) * d;
       if (Math.abs(x) < fx + 3 && Math.abs(z) < fz + 3) continue;
       if (spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 5)) continue;
+      // keep clear of the para: the house rows, the banyan, the pond, the tea stall
+      if (Math.abs(z + C.FIELD_Z + 12) < 7 || Math.abs(z - C.FIELD_Z - 13) < 7) continue;
+      if (Math.hypot(x + C.FIELD_X * 0.55, z + C.FIELD_Z + 7.5) < 12) continue;
+      if (Math.abs(x - C.FIELD_X - 15) < 12 && Math.abs(z + C.FIELD_Z * 0.15) < 16) continue;
+      if (Math.abs(x + C.FIELD_X + 6) < 5 && Math.abs(z - C.FIELD_Z * 0.15) < 5) continue;
       spots.push([x, z]); i++;
     }
   };
@@ -368,43 +357,10 @@ function buildField(scene, quality, set) {
   treeTrunk.castShadow = blob.castShadow = true;
   scene.add(treeTrunk, blob);
 
-  // mud huts with thatched roofs
-  const mud = new THREE.MeshLambertMaterial({ color: 0xb98a5c });
-  const thatch = new THREE.MeshLambertMaterial({ color: 0xc9a44e, flatShading: true });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x3a2a1c });
-  const hut = (x, z, ry, w, d) => {
-    const g = new THREE.Group();
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, d), mud);
-    walls.position.y = 1.2; walls.castShadow = walls.receiveShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1, 1.9, 4), thatch);
-    roof.rotation.y = Math.PI / 4; roof.scale.set(w * 0.86, 1, d * 0.86); roof.position.y = 3.3; roof.castShadow = true;
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.7), dark);
-    door.position.set(0, 0.86, d / 2 + 0.01);
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), dark);
-    win.position.set(w * 0.3, 1.5, d / 2 + 0.01);
-    g.add(walls, roof, door, win);
-    g.position.set(x, 0, z); g.rotation.y = ry;
-    scene.add(g);
-  };
-  hut(-(fx + 5), -(fz + 4), 0.7, 5, 3.6); hut(-(fx + 8), -8, 1.2, 4.2, 3.4); hut(fx + 5, -(fz + 4), -0.6, 5.2, 3.8);
-  hut(fx + 7, fz - 2, -2.4, 4.4, 3.4); hut(-(fx + 5), fz + 3, 2.5, 4.8, 3.6);
-
-  // haystacks, clay pots
+  // the para round the field: houses with a rok, the banyan, the pond and ghat, the wall and cycles, the tea stall
+  const crowd = buildPara(scene, quality, C.FIELD_X, C.FIELD_Z, r, lumpy(2, 41));
   const hay = new THREE.MeshLambertMaterial({ color: 0xd8b85a, flatShading: true });
-  for (const [x, z, s] of [[-(fx + 3.5), -15, 1.5], [fx + 3.5, 8, 1.8], [fx + 4, -14, 1.3]]) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6, 0, 7, 0, Math.PI * 0.6), hay);
-    m.scale.set(s, s * 1.5, s); m.position.set(x, 0, z); m.castShadow = true; scene.add(m);
-  }
   const clay = new THREE.MeshLambertMaterial({ color: 0xa5532e });
-  for (const [x, z] of [[-(fx + 2.2), -(fz + 1.6)], [-(fx + 1.6), -(fz + 0.9)], [fx + 2.4, -(fz + 1.5)]]) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), clay);
-    m.scale.y = 1.1; m.position.set(x, 0.34, z); m.castShadow = true; scene.add(m);
-  }
-
-  // pond
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshPhongMaterial({ color: 0x3f93ad, shininess: 90, specular: 0xffffff, transparent: true, opacity: 0.92 }));
-  pond.rotation.x = -Math.PI / 2; pond.scale.set(11, 7, 1); pond.position.set(8, 0.03, -(fz + 13));
-  scene.add(pond);
 
   // obstacles on the field (positions and sizes come from config.OBSTACLES, the physics uses the same list)
   const stone = new THREE.MeshLambertMaterial({ color: 0x9b8f84, flatShading: true });
@@ -447,5 +403,5 @@ function buildField(scene, quality, set) {
       }
     }
   }
-
+  return crowd;
 }

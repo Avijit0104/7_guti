@@ -98,6 +98,8 @@ document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 let mode = 'menu';          // menu | solo | host | guest
 let sim = null, hostNet = null, guestNet = null;
 let myId = -1, snap = null, teamSize = 3;
+const SLOW_TIME = 0.8;
+let slowmoT = 0;
 let fpp = false, holdT = 0, charging = false, netAcc = 0, sendAcc = 0, time = 0;
 let wasMatchEnd = false;
 const me = { x: 0, y: 0, z: 9, vy: 0, yaw: 0, pitch: -0.12, mv: 0, tp: -1 };
@@ -141,6 +143,8 @@ function handleEvent(e) {
     case 'miss': sfx.miss(); hud.feed(`${tag(e.id)} missed the stack`); break;
     case 'scatter': {
       sfx.scatter();
+      if (world.crowd) world.crowd.cheer(1.4);
+      slowmoT = SLOW_TIME; // the stones fly apart in slow motion for a moment (the host slows its game; everyone sees it)
       const att = teamOf(myId) === (snap ? snap.at : 0);
       const head = e.n >= 7 ? 'Smashed! All 7 stones down' : e.n === 1 ? 'Soft hit — 1 stone down' : `${e.n} stones down`;
       const pts = roundPoints(e.n), worth = pts + (pts === 1 ? ' point' : ' points');
@@ -155,8 +159,9 @@ function handleEvent(e) {
       break;
     case 'holdout': if (mine) { hud.banner('Held too long!<small>The ball dropped. You can pick it up again in a few seconds</small>', 2.4); buzz(60); } else hud.feed(`${tag(e.id)} held the ball too long and dropped it`); break;
     case 'place': sfx.place(); hud.feed(`${tag(e.id)} placed stone ${e.i + 1} of 7`); break;
-    case 'out': sfx.out(); if (mine) hud.banner('You are out!<small>Hit by the ball</small>'); else hud.feed(`${tag(e.id)} is out${e.by >= 0 ? ' — hit by ' + tag(e.by) : ''}`); break;
+    case 'out': if (world.crowd) world.crowd.cheer(0.7); sfx.out(); if (mine) hud.banner('You are out!<small>Hit by the ball</small>'); else hud.feed(`${tag(e.id)} is out${e.by >= 0 ? ' — hit by ' + tag(e.by) : ''}`); break;
     case 'roundEnd': {
+      if (world.crowd) world.crowd.cheer(1.1);
       const txt = { built: 'Stack rebuilt!', out: 'All attackers out!', time: 'Time is up!', allmiss: 'Every throw missed' }[e.why] || '';
       hud.banner(`${txt}<small>${e.w >= 0 ? '+' + e.pts + (e.pts === 1 ? ' point to ' : ' points to ') + tname(e.w) : 'No points — teams swap'}</small>`, 3.6);
       if (e.w >= 0) (e.w === teamOf(myId) ? sfx.win : sfx.lose)();
@@ -572,7 +577,10 @@ function frame(now) {
 
   if (sim) {
     if (mode !== 'menu' && myId >= 0) sim.setHumanState(myId, me);
-    sim.tick(dt);
+    // slow motion right after the stack is hit: the host runs the game slower for a moment, so everyone sees it
+    let sdt = dt;
+    if (slowmoT > 0) { slowmoT -= dt; const u = Math.max(0, slowmoT) / SLOW_TIME; sdt = dt * (1 - 0.72 * Math.min(1, u * 1.6)); }
+    sim.tick(sdt);
     if (mode === 'menu' && sim.phase === 'matchEnd') sim.startMatch();
     snap = sim.snapshot();
     view.push(snap, true);
@@ -582,6 +590,7 @@ function frame(now) {
     }
   }
   while (events.length) handleEvent(events.shift());
+  if (world.crowd) world.crowd.update(dt);
   syncField();
 
   if (snap) {

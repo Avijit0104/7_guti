@@ -215,7 +215,7 @@ export class View {
       this.burst(0, 0.4, 0, 20 + Math.round(40 * k), 2.4 + 2.6 * k);
       this.spark(0, 0.6, 0, 6 + Math.round(16 * k), 3 + 4 * k);
       this.ringFx(0, 0, 1 + 3 * k, 0xfff1c4);
-      this.shake = 0.2 + 0.3 * k; this.shakeAmp = 0.12 + 0.25 * k;
+      this.shake = 0.3 + 0.35 * k; this.shakeAmp = 0.16 + 0.3 * k;
     } else if (e.k === 'out') {
       const d = this.disp.get(e.id);
       if (d) { this.burst(d.x, d.y + 1, d.z, 26, 2.6); this.spark(d.x, d.y + 1.1, d.z, 18, 4.5); this.ringFx(d.x, d.z, 2.2, 0xffffff); }
@@ -303,6 +303,11 @@ export class View {
         const vx = (d.x - d.px) / dt, vz = (d.z - d.pz) / dt, v = Math.hypot(vx, vz);
         if (v > 20) d.sp = 0; // a teleport (new round, own throw turn)
         else { d.sp = lerp(d.sp || 0, v, Math.min(1, dt * 10)); if (v > 0.8) d.moveYaw = Math.atan2(-vx, -vz); }
+      }
+      // little dust puffs from the feet of anyone running on the dry ground
+      if (alive && d.sp > 4.2 && d.y < 0.12) {
+        d.dustT = (d.dustT || 0) - dt;
+        if (d.dustT <= 0) { d.dustT = 0.16 + Math.random() * 0.12; this.burst(d.x, 0.1, d.z, 2, 0.6); }
       }
       d.px = d.x; d.pz = d.z;
       // the body turns to face where it runs, except while holding or throwing the ball (then it faces the aim)
