@@ -39,7 +39,10 @@ export function solveThrow(me, t, strength = 0) {
   }
   const c = Math.cos(a), d = [dx / R * c, Math.sin(a), dz / R * c];
   const p = (s - C.THROW_MIN) / (C.THROW_MAX - C.THROW_MIN);
-  return { d, p, v: [d[0] * s, d[1] * s, d[2] * s] };
+  // how long the ball takes to get there, for leading a running player
+  let h = 0, vh = s * c, T = 0;
+  for (let i = 0; i < 400 && h < R; i++) { vh *= DAMP; h += vh * STEP; T += STEP; }
+  return { d, p, v: [d[0] * s, d[1] * s, d[2] * s], T };
 }
 
 // What can be aimed at: the stack (only while it's being thrown at) and every player standing.
@@ -49,7 +52,7 @@ export function targets(snap, myId, disp) {
   for (const r of snap.p) {
     if (r[P.ID] === myId || !(r[P.FLAGS] & 1) || (r[P.FLAGS] & 8)) continue;
     const d = disp && disp.get(r[P.ID]), x = d ? d.x : r[P.X], y = d ? d.y : r[P.Y], z = d ? d.z : r[P.Z];
-    out.push({ x, y: y + 0.95, z, kind: r[P.TEAM] === myTeam ? 'mate' : 'enemy', id: r[P.ID] });
+    out.push({ x, y: y + 0.95, z, kind: r[P.TEAM] === myTeam ? 'mate' : 'enemy', id: r[P.ID], vx: d ? d.vx || 0 : 0, vz: d ? d.vz || 0 : 0 });
   }
   return out;
 }
@@ -61,7 +64,7 @@ export function snapTo(pt, list) {
     const dd = Math.hypot(q.x - pt.x, q.z - pt.z) - (q.kind === 'stack' ? 0.6 : 0);
     if (dd < bd) { bd = dd; best = q; }
   }
-  return best ? { x: best.x, y: best.y, z: best.z, kind: best.kind } : { x: pt.x, y: 0.15, z: pt.z, kind: null };
+  return best ? { ...best } : { x: pt.x, y: 0.15, z: pt.z, kind: null };
 }
 
 // A tap: the stack when it's your turn to knock it; in the scramble the nearest opponent you're facing
@@ -80,7 +83,7 @@ export function autoTarget(me, snap, list, wantEnemy) {
     const score = d * (2 - cos);
     if (score < bs) { bs = score; best = q; }
   }
-  if (best) return { x: best.x, y: best.y, z: best.z, kind: 'enemy' };
+  if (best) return { ...best };
   return { x: me.x + fx * 14, y: 0.15, z: me.z + fz * 14, kind: null };
 }
 
@@ -95,3 +98,16 @@ export function pulseAt(holdT) {
 // how the strength is scored: near the closed ring counts as a perfect release
 export const PERFECT = 0.88; // the closed ring: a window of about an eighth of a second
 export function strengthOf(pulse) { return pulse > PERFECT ? 1 : Math.pow(pulse, 1.5) * 0.62; }
+
+// Aim where a running player will be when the ball gets there (two passes are plenty). Returns the new point,
+// with its own x/z moved ahead and the player's spot now kept in px/pz so the guide can show the lead.
+export function leadTarget(me, t, strength) {
+  if (!t.id && t.id !== 0 || (!t.vx && !t.vz)) return t;
+  const sp = Math.hypot(t.vx, t.vz); if (sp < 0.6) return t;
+  let q = t;
+  for (let i = 0; i < 2; i++) {
+    const T = solveThrow(me, q, strength).T, k = Math.min(1, 4 / (sp * T || 1));   // lead at most 4 m
+    q = { ...t, x: t.x + t.vx * T * k, z: t.z + t.vz * T * k, px: t.x, pz: t.z };
+  }
+  return q;
+}

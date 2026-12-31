@@ -143,7 +143,7 @@ export class View {
     // The reticle on the ground where the throw is going: a soft glow, a thin ring with four small ticks that turn
     // slowly, a centre dot, and an outer strength ring that closes in while THROW is held (let go as it closes).
     // aimRing is the group, so the rest of the code can show, move and size it as one.
-    const rmat = (o = 0.9) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+    const rmat = (o = 0.9) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
     this.aimRing = new THREE.Group(); this.aimRing.visible = false; scene.add(this.aimRing);
     const gc = document.createElement('canvas'); gc.width = gc.height = 64;
     const gg = gc.getContext('2d'), grd = gg.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -151,7 +151,7 @@ export class View {
     gg.fillStyle = grd; gg.fillRect(0, 0, 64, 64);
     const flat = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this.aimRing.add(m); return m; };
     this.retGlow = flat(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }));
-    this.retRing = flat(new THREE.RingGeometry(0.95, 1, 64), rmat(0.95));
+    this.retRing = flat(new THREE.RingGeometry(0.86, 1, 64), rmat(0.95));
     this.retDot = flat(new THREE.CircleGeometry(0.07, 16), rmat(0.95));
     this.retTicks = new THREE.Group(); this.aimRing.add(this.retTicks);
     for (let i = 0; i < 4; i++) {
@@ -159,12 +159,36 @@ export class View {
       const a = i * Math.PI / 2; t.position.set(Math.sin(a) * 1.22, 0, Math.cos(a) * 1.22); t.rotation.set(-Math.PI / 2, 0, -a); t.renderOrder = 3;
       this.retTicks.add(t);
     }
-    this.retPulse = flat(new THREE.RingGeometry(0.97, 1, 64), rmat(0.7));
+    this.retPulse = flat(new THREE.RingGeometry(0.93, 1, 64), rmat(0.7));
     this.retMats = [this.retRing, this.retDot, this.retPulse, this.retGlow, ...this.retTicks.children].map((m) => m.material);
     this.retCol = new THREE.Color(0xffffff); this.retScale = 1;
     this.lockRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
     this.lockRing.rotation.x = -Math.PI / 2; this.lockRing.visible = false; this.lockRing.renderOrder = 3;
     scene.add(this.lockRing);
+    // The guide, like a pool or golf aiming line: a solid line through the air with a dark edge so it reads on the
+    // sunny ground, its shadow line on the ground (direction at a glance), a see-through "ghost ball" where the ball
+    // will hit, a bold ring on what it will hit, and for a runner a short line from them to where they'll be.
+    // All drawn on top of the scene, so a tree, a wall or a kid never hides it.
+    const ribbon = (n, color, opacity, order) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3));
+      const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      g.setIndex(idx);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+      m.frustumCulled = false; m.visible = false; m.renderOrder = order; m.userData.n = n; scene.add(m); return m;
+    };
+    this.gN = 64;
+    this.gEdge = ribbon(this.gN, 0x1a0d04, 0.5, 20);
+    this.gCore = ribbon(this.gN, 0xffffff, 0.95, 21);
+    this.gShadow = ribbon(this.gN, 0x1a0d04, 0.32, 19);
+    this.gLead = ribbon(2, 0xffffff, 0.7, 21);
+    this.ghost = new THREE.Mesh(new THREE.SphereGeometry(C.BALL_R * 1.15, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false }));
+    this.ghost.renderOrder = 22; this.ghost.visible = false; scene.add(this.ghost);
+    this.ghostRim = new THREE.Mesh(new THREE.RingGeometry(C.BALL_R * 1.15, C.BALL_R * 1.5, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    this.ghostRim.renderOrder = 22; this.ghostRim.visible = false; scene.add(this.ghostRim);
+    this.tRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    this.tRing.rotation.x = -Math.PI / 2; this.tRing.renderOrder = 18; this.tRing.visible = false; scene.add(this.tRing);
+    this._v1 = new THREE.Vector3(); this._v2 = new THREE.Vector3(); this._v3 = new THREE.Vector3();
     this.aimHit = null; // what the aim arc meets: 'stack', 'enemy', 'mate' or null
     this._c = new THREE.Color(); this._tc = new THREE.Color();
     // a short fading trail behind the ball in flight
@@ -321,7 +345,10 @@ export class View {
       if (d.px !== undefined && dt > 0) {
         const vx = (d.x - d.px) / dt, vz = (d.z - d.pz) / dt, v = Math.hypot(vx, vz);
         if (v > 20) d.sp = 0; // a teleport (new round, own throw turn)
-        else { d.sp = lerp(d.sp || 0, v, Math.min(1, dt * 10)); if (v > 0.8) d.moveYaw = Math.atan2(-vx, -vz); }
+        else {
+          d.sp = lerp(d.sp || 0, v, Math.min(1, dt * 10)); if (v > 0.8) d.moveYaw = Math.atan2(-vx, -vz);
+          const k = Math.min(1, dt * 6); d.vx = lerp(d.vx || 0, vx, k); d.vz = lerp(d.vz || 0, vz, k);   // for aiming ahead of runners
+        }
       }
       // little dust puffs from the feet of anyone running on the dry ground
       if (alive && d.sp > 4.2 && d.y < 0.12) {
@@ -439,8 +466,9 @@ export class View {
     this.turnRing.visible = !!th && !B.fl;
     if (th) { this.turnRing.position.set(th.x, 0.05, th.z); this.turnRing.scale.setScalar(1 + Math.sin(ctx.time * 5) * 0.08); }
 
-    // ---- aim arc
+    // ---- aim guide
     this.arc.visible = this.land.visible = this.lockRing.visible = this.aimRing.visible = false;
+    this.gEdge.visible = this.gCore.visible = this.gShadow.visible = this.gLead.visible = this.ghost.visible = this.ghostRim.visible = this.tRing.visible = false;
     this.aimHit = null;
     if (ctx.aiming && ctx.me) {
       const hp = handPos(ctx.me), v = ctx.aimVel, step = 1 / 60, dampK = Math.pow(1 - C.BALL_DAMP, step);
@@ -450,45 +478,81 @@ export class View {
       for (const r of B.p) {
         if (r[P.ID] === ctx.myId || !(r[P.FLAGS] & 1) || (r[P.FLAGS] & 8)) continue;
         const d = this.disp.get(r[P.ID]);
-        if (d) people.push({ x: d.x, y: d.y, z: d.z, mate: r[P.TEAM] === myTeam });
+        if (d) people.push({ id: r[P.ID], x: d.x, y: d.y, z: d.z, vx: d.vx || 0, vz: d.vz || 0, mate: r[P.TEAM] === myTeam });
       }
-      let x = hp[0], y = hp[1], z = hp[2], vx = v[0], vy = v[1], vz = v[2], n = 0, hit = null, hx = x, hz = z;
-      const pts = [], flow = 3 - (Math.floor(ctx.time * 24) % 4);
-      for (let i = 0; i < 240; i++) {
+      // fly the ball the same way the game does; runners move on as it flies, so the hit matches where they'll be
+      let x = hp[0], y = hp[1], z = hp[2], vx = v[0], vy = v[1], vz = v[2], hit = null, hq = null, hx = x, hy = y, hz = z;
+      const pts = [x, y, z];
+      for (let i = 1; i < 240; i++) {
         vy -= C.GRAV * step; vx *= dampK; vy *= dampK; vz *= dampK;
         x += vx * step; y += vy * step; z += vz * step;
-        if ((i + flow) % 4 === 3) pts.push(x, y, z);   // the dots drift toward the target
-        if (B.ph === 'throw' && Math.hypot(x, z) < stackR && y < stackTop + C.BALL_R) { hit = 'stack'; hx = x; hz = z; break; }
+        if (i % 2 === 0) pts.push(x, y, z);
+        const tt = i * step;
+        if (B.ph === 'throw' && Math.hypot(x, z) < stackR && y < stackTop + C.BALL_R) { hit = 'stack'; break; }
         let ph = null;
-        for (const q of people) if (Math.hypot(x - q.x, z - q.z) < 0.38 && y > q.y && y < q.y + C.PLAYER_H) { ph = q; break; }
-        if (ph) { hit = ph.mate ? 'mate' : 'enemy'; hx = ph.x; hz = ph.z; break; }
-        if (y < C.BALL_R) { hx = x; hz = z; break; }
+        for (const q of people) {
+          const qx = q.x + q.vx * tt, qz = q.z + q.vz * tt;
+          if (Math.hypot(x - qx, z - qz) < 0.38 && y > q.y && y < q.y + C.PLAYER_H) { ph = q; q.hx = qx; q.hz = qz; break; }
+        }
+        if (ph) { hit = ph.mate ? 'mate' : 'enemy'; hq = ph; break; }
+        if (y < C.BALL_R) { y = C.BALL_R; break; }
       }
-      const N = Math.min(this.arcN, pts.length / 3);
-      const col = hit === 'stack' ? 0x7dffc4 : hit === 'enemy' ? 0xff6f61 : hit === 'mate' ? 0x8cc8ff : 0xffffff;
-      for (let i = 0; i < N; i++) {
-        const k = i / Math.max(1, N - 1), sc = (0.6 + 0.8 * Math.sin(Math.PI * Math.min(1, k * 1.15))) * (i < 2 ? 0.5 : 1);
-        this._m.makeScale(sc, sc, sc).setPosition(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
-        this.arc.setMatrixAt(i, this._m);
-        this._c.setHex(0xffffff).lerp(this._tc.setHex(col), 0.2 + 0.8 * k);
-        this.arc.setColorAt(i, this._c);
+      hx = x; hy = y; hz = z; pts.push(x, y, z);
+      const col = hit === 'stack' ? 0x5dffb0 : hit === 'enemy' ? 0xff4f45 : hit === 'mate' ? 0x6fb8ff : 0xffffff;
+      this._tc.setHex(col);
+      // the line: through the air, facing the camera, a little thinner near the hand
+      const cam = this.camera.position, n = Math.min(this.gN, pts.length / 3);
+      const fill = (mesh, P3, count, width, flat) => {
+        const arr = mesh.geometry.attributes.position.array, N = mesh.userData.n;
+        for (let i = 0; i < N; i++) {
+          const j = Math.min(i, count - 1), j0 = Math.max(0, j - 1), j1 = Math.min(count - 1, j + 1);
+          const px = P3[j * 3], py = P3[j * 3 + 1], pz = P3[j * 3 + 2];
+          const tx = P3[j1 * 3] - P3[j0 * 3], ty = P3[j1 * 3 + 1] - P3[j0 * 3 + 1], tz = P3[j1 * 3 + 2] - P3[j0 * 3 + 2];
+          let sx, sy, sz;
+          if (flat) { sx = -tz; sy = 0; sz = tx; }
+          else { const cx = cam.x - px, cy = cam.y - py, cz = cam.z - pz; sx = ty * cz - tz * cy; sy = tz * cx - tx * cz; sz = tx * cy - ty * cx; }
+          const L = Math.hypot(sx, sy, sz) || 1, w = width(j / Math.max(1, count - 1)) / 2 / L;
+          arr.set([px + sx * w, py + sy * w, pz + sz * w, px - sx * w, py - sy * w, pz - sz * w], i * 6);
+        }
+        mesh.geometry.attributes.position.needsUpdate = true; mesh.visible = count > 1;
+      };
+      const wCore = (k) => 0.075 * (0.55 + 0.45 * Math.min(1, k * 6)), wEdge = (k) => wCore(k) + 0.06;
+      fill(this.gEdge, pts, n, wEdge, false);
+      fill(this.gCore, pts, n, wCore, false);
+      this.gCore.material.color.lerp(this._tc, Math.min(1, dt * 16));
+      // its shadow on the ground, from your feet to under the hit
+      const sh = []; for (let i = 0; i < n; i++) sh.push(pts[i * 3], 0.04, pts[i * 3 + 2]);
+      fill(this.gShadow, sh, n, () => 0.07, true);
+      // ghost ball where the ball meets the target, with a rim facing you
+      this.ghost.visible = this.ghostRim.visible = true;
+      this.ghost.position.set(hx, hy, hz); this.ghostRim.position.set(hx, hy, hz); this.ghostRim.lookAt(cam);
+      this.ghost.material.color.lerp(this._tc, Math.min(1, dt * 16)); this.ghostRim.material.color.copy(this.ghost.material.color);
+      // a bold ring on what it will hit: round the stack, or under the player where they'll be
+      if (hit === 'stack' || hq) {
+        this.tRing.visible = true;
+        const tx = hit === 'stack' ? 0 : hq.hx, tz = hit === 'stack' ? 0 : hq.hz;
+        this.tRing.position.set(tx, 0.05, tz);
+        this.tRing.scale.setScalar((hit === 'stack' ? 1.35 : 1) * (1 + Math.sin(ctx.time * 7) * 0.06));
+        this.tRing.material.color.copy(this._tc);
+        if (hq && Math.hypot(hq.hx - hq.x, hq.hz - hq.z) > 0.5) {   // a runner: from where they are to where they'll be
+          fill(this.gLead, [hq.x, 0.05, hq.z, hq.hx, 0.05, hq.hz], 2, () => 0.06, true);
+          this.gLead.material.color.copy(this._tc);
+        }
       }
-      this.arc.count = N; this.arc.instanceMatrix.needsUpdate = true; this.arc.instanceColor.needsUpdate = true; this.arc.visible = N > 0;
-      // the reticle sits on the target and takes its colour; the old landing and lock rings are not drawn
+      // the reticle (with the strength ring) sits where you aimed
       const want = ctx.aimPt || { x: hx, z: hz };
       this.aimHit = hit;
-      const hp2 = hp, dist = Math.hypot(want.x - hp2[0], want.z - hp2[2]), sp = (3.4 - 1.2 * (ctx.steady || 0)) * Math.PI / 180;
-      const size = Math.max(0.32, dist * Math.tan(sp) * 1.5) * (hit === 'stack' ? 1.25 : 1);
+      const dist = Math.hypot(want.x - hp[0], want.z - hp[2]), sp = (3.4 - 1.2 * (ctx.steady || 0)) * Math.PI / 180;
+      const size = Math.max(0.45, dist * Math.tan(sp) * 1.5) * (hit === 'stack' ? 1.25 : 1);
       this.retScale += (size - this.retScale) * Math.min(1, dt * 14);   // eases instead of jumping
       this.aimRing.visible = true;
-      this.aimRing.position.set(want.kind === 'stack' ? 0 : want.x, 0.06, want.kind === 'stack' ? 0 : want.z);
+      this.aimRing.position.set(want.kind === 'stack' ? 0 : hit && hq ? hq.hx : hx, 0.06, want.kind === 'stack' ? 0 : hit && hq ? hq.hz : hz);
       this.aimRing.scale.setScalar(this.retScale);
       this.retTicks.rotation.y = ctx.time * 0.9;
       const pulse = ctx.pulse || 0, perfect = pulse > 0.88;
-      // the strength ring: wide and faint when open, tight and bright as it closes on the reticle
       this.retPulse.visible = pulse > 0;
       this.retPulse.scale.setScalar(1 + (1 - pulse) * 1.3);
-      this.retPulse.material.opacity = 0.25 + 0.65 * pulse;
+      this.retPulse.material.opacity = 0.35 + 0.6 * pulse;
       this.retCol.setHex(perfect ? 0xffe7a3 : col);
       for (const m of this.retMats) m.color.lerp(this.retCol, Math.min(1, dt * 16));
       this.retGlow.material.opacity = perfect ? 1 : hit ? 0.75 : 0.45;

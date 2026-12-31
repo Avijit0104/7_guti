@@ -15,7 +15,7 @@ import { CHARACTER_NAMES, CAST } from './cast.js';
 import { loadKidPeople as loadPeople } from './kidperson.js';
 import { characterPortraits } from './portraits.js';
 import { Minimap } from './minimap.js';
-import { solveThrow, targets, snapTo, autoTarget, MAX_RANGE, pulseAt, strengthOf, STACK_Y } from './aim.js';
+import { solveThrow, targets, snapTo, autoTarget, MAX_RANGE, pulseAt, strengthOf, STACK_Y, leadTarget } from './aim.js';
 
 const $ = (id) => document.getElementById(id);
 const input = new Input();
@@ -88,7 +88,7 @@ function updateFullscreenUI() {
     $('btnFull').textContent = icon;
     $('btnFull').setAttribute('aria-label', full ? 'Exit fullscreen' : 'Enter fullscreen');
   }
-  if ($('btnMenuFull')) $('btnMenuFull').textContent = full ? '🗗 Exit' : '⛶ Fullscreen';
+  if ($('btnMenuFull')) $('btnMenuFull').textContent = full ? '🗗' : '⛶';
   if ($('btnLobbyFull')) $('btnLobbyFull').textContent = full ? '🗗 Exit' : '⛶ Fullscreen';
   setTimeout(resize, 100);
 }
@@ -117,7 +117,7 @@ let fpp = false, holdT = 0, charging = false, netAcc = 0, sendAcc = 0, time = 0;
 let wasMatchEnd = false;
 const me = { x: 0, y: 0, z: 9, vy: 0, yaw: 0, pitch: -0.12, mv: 0, tp: -1 };
 const aimVel = [0, 0, 0], aimV = new THREE.Vector3();
-let aimSol = null, aimPt = null, aimSteady = 0, aimCancel = false;
+let aimSol = null, aimPt = null, aimPtS = null, aimSteady = 0, aimCancel = false;
 const gaussish = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15; // about a normal spread, never wild
 const events = [];
 
@@ -218,7 +218,13 @@ function recordText(rec) {
   parts.push(`${rec.hits} hit${rec.hits === 1 ? '' : 's'}`, `${rec.placed} stone${rec.placed === 1 ? '' : 's'} placed`, `best smash ${rec.best}/7`);
   return 'Your record: ' + parts.join(' · ');
 }
-function showMenuRecord() { const el = $('menuRecord'); if (el) el.textContent = recordText(loadRecord()); }
+function showMenuRecord() {
+  const el = $('menuRecord'); if (!el) return;
+  const r = loadRecord();
+  if (!r.played) { el.innerHTML = ''; return; }
+  const b = (v, l) => `<span class="badge"><b>${v}</b><small>${l}</small></span>`;
+  el.innerHTML = b(`${r.wins}/${r.played}`, 'Wins') + b(r.mvp, 'MVP') + b(r.hits, 'Hits') + b(r.placed, 'Stones placed') + b(`${r.best}/7`, 'Best smash');
+}
 showMenuRecord();
 
 // ---------- starting / leaving ----------
@@ -356,13 +362,15 @@ let myChar = 0;
 try { const c = parseInt(localStorage.getItem('sg_char'), 10); if (c >= 0 && c < CHARACTER_NAMES.length) myChar = c; } catch (_) { /* private mode */ }
 let portraits = null;
 function getPortraits() {
-  if (!portraits) portraits = characterPortraits(renderer, undefined, undefined, () => { showMyChar(); refreshPicker(); hud.cache.lobby = null; });
+  if (!portraits) portraits = characterPortraits(renderer, 210, 280, () => { showMyChar(); refreshPicker(); hud.cache.lobby = null; });
   return portraits;
 }
 function refreshPicker() { for (const b of $('charGrid').children) b.querySelector('img').src = portraits[+b.dataset.c]; }
 function showMyChar() {
   $('charName').textContent = CHARACTER_NAMES[myChar];
+  if ($('charBn')) $('charBn').textContent = CAST[myChar].bn || '';
   if (portraits) $('charImg').src = portraits[myChar];
+  const img = $('charImg'); img.classList.remove('swap'); void img.offsetWidth; img.classList.add('swap');
 }
 function chooseChar(c) {
   myChar = c;
@@ -392,6 +400,22 @@ function openPicker() {
 }
 function closePicker() { $('charPick').classList.add('hidden'); showMyChar(); }
 $('btnChar').onclick = openPicker;
+$('btnCharAll').onclick = openPicker;
+const stepChar = (d) => { getPortraits(); chooseChar((myChar + d + CHARACTER_NAMES.length) % CHARACTER_NAMES.length); };
+$('btnCharPrev').onclick = () => stepChar(-1);
+$('btnCharNext').onclick = () => stepChar(1);
+{ // swipe the big portrait left or right to change character
+  let sx = null;
+  const st = $('btnChar');
+  st.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  st.addEventListener('touchend', (e) => {
+    if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) { e.preventDefault(); stepChar(dx < 0 ? 1 : -1); }
+  });
+}
+$('btnSettings').onclick = () => $('menuSettings').classList.remove('hidden');
+$('btnSettingsClose').onclick = () => $('menuSettings').classList.add('hidden');
+$('menuSettings').onclick = (e) => { if (e.target.id === 'menuSettings') $('menuSettings').classList.add('hidden'); };
 $('btnLobbyChar').onclick = openPicker;
 $('btnCharDone').onclick = closePicker;
 showMyChar();
@@ -554,12 +578,19 @@ function controlLocal(dt) {
         if (!(dd <= MAX_RANGE)) { const h = Math.hypot(f.x, f.z) || 1; gx = me.x + f.x / h * MAX_RANGE; gz = me.z + f.z / h * MAX_RANGE; }
         pt = snapTo({ x: gx, z: gz }, list);
       }
+      // steady the point: it glides to a new spot instead of jumping, so the guide line never jitters
+      if (aimPtS && aimPtS.kind === pt.kind && aimPtS.id === pt.id) {
+        const k = Math.min(1, dt * 16);
+        pt = { ...pt, x: aimPtS.x + (pt.x - aimPtS.x) * k, z: aimPtS.z + (pt.z - aimPtS.z) * k };
+      }
+      aimPtS = pt;
       aimPt = pt; aimCancel = !!inp.inDead;
       // strength comes from timing (pulseAt): let go as the ring closes for a hard, flat throw that sends more
       // stones flying. A hard throw at the stack aims a little lower, where it knocks the most stones.
       aimPulse = inp.throwHeld ? pulseAt(holdT) : 0;
       const st = strengthOf(aimPulse);
       if (pt.kind === 'stack') pt = { ...pt, y: STACK_Y * (1 - 0.45 * st) };
+      else if (pt.kind === 'enemy' || pt.kind === 'mate') { pt = leadTarget(me, pt, st); aimPt = pt; }
       const sol = solveThrow(me, pt, st);
       aimStrength = st;
       aimSol = sol;
@@ -574,9 +605,9 @@ function controlLocal(dt) {
         doAction({ k: 'throw', d: nd, p: Math.max(0, Math.min(1, aimSol.p * (1 + gaussish() * sp * 0.3))) });
         if (aimStrength >= 1) hud.flash('Perfect!', 'perfect'); else if (aimStrength > 0.45) hud.flash('Strong', 'strong');
       } else if (inp.cancel) hud.feed('Throw cancelled');
-      charging = false; aimSol = null; aimPt = null; aimPulse = 0;
+      charging = false; aimSol = null; aimPt = null; aimPtS = null; aimPulse = 0;
     }
-  } else { charging = false; aimSol = null; aimPt = null; aimPulse = 0; }
+  } else { charging = false; aimSol = null; aimPt = null; aimPtS = null; aimPulse = 0; }
   if (inp.act && alive) doAction({ k: 'act' });
   if (inp.call && alive) doAction({ k: 'call' });
   if (inp.emote && alive) doAction({ k: 'emote' });
