@@ -149,8 +149,8 @@ function handleEvent(e) {
   else if (e.k === 'place' && mine) buzz([25, 40, 25]);
   else if (e.k === 'roundEnd' && e.w >= 0 && e.w === teamOf(myId)) buzz([40, 60, 40, 60, 80]);
   switch (e.k) {
-    case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>${tname(e.at)} attacks</small>`); break;
-    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Tap THROW, or hold it and let go as the ring closes for a harder hit</small>' : 'Your throw!<small>Hold the mouse, point at the stack, let go as the ring closes</small>', 3); else hud.feed(`${tag(e.id)} steps up to throw`); break;
+    case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>Teams take turns throwing, ${tname(e.at)} first</small>`); break;
+    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Tap THROW, or hold it and let go as the ring closes for a harder hit</small>' : 'Your throw!<small>Hold the mouse, point at the stack, let go as the ring closes</small>', 3); else { hud.banner(`${tname(e.t)}'s throw<small>${tag(e.id)} steps up${e.t === teamOf(myId) ? ', your team' : ''}</small>`, 1.6); hud.feed(`${tag(e.id)} steps up to throw`); } break;
     case 'throw': sfx.throw(); break;
     case 'bounce': sfx.bounce(e.v); break;
     case 'miss': sfx.miss(); hud.feed(`${tag(e.id)} missed the stack`); break;
@@ -175,8 +175,8 @@ function handleEvent(e) {
     case 'out': if (world.crowd) world.crowd.cheer(0.7); sfx.out(); if (mine) hud.banner('You are out!<small>Hit by the ball</small>'); else hud.feed(`${tag(e.id)} is out${e.by >= 0 ? ' — hit by ' + tag(e.by) : ''}`); break;
     case 'roundEnd': {
       if (world.crowd) world.crowd.cheer(1.1);
-      const txt = { built: 'Stack rebuilt!', out: 'All attackers out!', time: 'Time is up!', allmiss: 'Every throw missed' }[e.why] || '';
-      hud.banner(`${txt}<small>${e.w >= 0 ? '+' + e.pts + (e.pts === 1 ? ' point to ' : ' points to ') + tname(e.w) : 'No points — teams swap'}</small>`, 3.6);
+      const txt = { built: 'Stack rebuilt!', out: 'All attackers out!', time: 'Time is up!', allmiss: 'Everyone missed' }[e.why] || '';
+      hud.banner(`${txt}<small>${e.w >= 0 ? '+' + e.pts + (e.pts === 1 ? ' point to ' : ' points to ') + tname(e.w) : 'No points'}</small>`, 3.6);
       if (e.w >= 0) (e.w === teamOf(myId) ? sfx.win : sfx.lose)();
       break;
     }

@@ -377,10 +377,29 @@ export class Sim {
     this._resetStones();
     this.hitPending = false; this.ballInFlight = false; this.knocked = 0;
     this.placerId = this._placeFor = -1; this.placeP = 0;
+    // teams take turns throwing: one kid from the first team, then one from the other, and back again.
+    // Whoever hits the stack makes their team the attackers for the rest of the round.
+    this.firstTeam = (this.round - 1) % 2;
+    this.attackTeam = this.firstTeam;
+    for (const p of this.players) { p.alive = true; p.carry = -1; p.y = 0; p.vy = 0; p.mv = 0; p.ai = {}; p.bench = false; }
+    this._layout();
+    const a = this.players.filter((p) => p.team === this.firstTeam).map((p) => p.id);
+    const b = this.players.filter((p) => p.team !== this.firstTeam).map((p) => p.id);
+    this.throwQueue = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (i < a.length) this.throwQueue.push(a[i]);
+      if (i < b.length) this.throwQueue.push(b[i]);
+    }
+    this.phase = 'throw';
+    this.emit('round', { n: this.round, at: this.attackTeam });
+    this._nextThrower();
+  }
+
+  // the throwing team waits behind the throw line, the other team spreads out past the stack
+  _layout() {
     const n = this.teamSize;
     let a = 0, d = 0;
     for (const p of this.players) {
-      p.alive = true; p.carry = -1; p.y = 0; p.vy = 0; p.mv = 0; p.ai = {}; p.bench = false;
       if (p.team === this.attackTeam) {
         const side = a % 2 ? 1 : -1;
         p.x = side * (3.2 + Math.floor(a / 2) * 1.6); p.z = C.THROW_Z + 2.4; p.yaw = 0; a++;
@@ -388,25 +407,22 @@ export class Sim {
         p.x = (d - (n - 1) / 2) * Math.min(5, 40 / n); p.z = -6 - (d % 2) * 2.5; p.yaw = Math.PI; d++;
         pushOutOfObstacles(p);
       }
-      p.pitch = 0; p.tp++;
+      p.y = 0; p.vy = 0; p.pitch = 0; p.tp++;
     }
-    this.throwQueue = this.players.filter((p) => p.team === this.attackTeam).map((p) => p.id);
-    this.phase = 'throw';
-    this.emit('round', { n: this.round, at: this.attackTeam });
-    this._nextThrower();
   }
 
   _nextThrower() {
     if (!this.throwQueue.length) { this._endRound(-1, 'allmiss'); return; }
     const id = this.throwQueue.shift();
     const p = this.players[id];
+    if (p.team !== this.attackTeam) { this.attackTeam = p.team; this._layout(); }
     this.thrower = id;
     p.x = 0; p.z = C.THROW_Z + 1; p.y = 0; p.yaw = 0; p.pitch = 0; p.tp++;
     p.ai = { t: 0, delay: 1.4 + Math.random() * 1.2 };
     this._holdBall(id);
     this.ballInFlight = false;
     this.timer = C.THROW_TIME;
-    this.emit('turn', { id });
+    this.emit('turn', { id, t: p.team });
   }
 
   _miss() {
@@ -528,7 +544,6 @@ export class Sim {
           this.phase = 'matchEnd';
           this.emit('match', { w: this.scores[0] > this.scores[1] ? 0 : 1, sc: this.scores.slice(), ...this.matchStats() });
         } else {
-          this.attackTeam ^= 1;
           this.startRound();
         }
       }

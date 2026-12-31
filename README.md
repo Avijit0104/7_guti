@@ -18,7 +18,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 
 1. **The Stack**: In the middle of the field stands a tower of 7 flat stones arranged from largest at the base to smallest at the top.
 2. **Throw Phase**:
-   - Attackers take turns throwing a ball from behind the throw line (11 meters away).
+   - The two teams take turns throwing a ball from behind the throw line (11 meters away): one kid from one team, then one from the other, and back again. The team whose kid hits the stack becomes the attackers for that round, and the other team defends.
    - How hard the ball meets the stack decides how many stones fall: a soft hit only slides the top stone off, a hard, low hit sends all seven flying. Throw strength comes from timing (see the controls).
    - The stack scatters realistically based on velocity and point of impact:
      - Soft hits knock off only the top stones.

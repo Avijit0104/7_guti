@@ -134,7 +134,7 @@ export class Hud {
     if (me) {
       if (snap.ph === 'throw') {
         if (snap.th === myId) role = hasBall ? 'Your throw! Harder hit = more stones down = more points' : 'Good throw?';
-        else role = attack ? 'Team-mate throwing: stay behind the throw line until the stack is hit' : 'Stay behind your line until the stack is hit, then get the ball';
+        else role = attack ? 'Your team\'s throw: stay behind the throw line, your turn comes soon' : 'Other team\'s throw: stay back, get the ball if they hit the stack';
       } else if (snap.ph === 'scramble') {
         if (alive && !attack && !hasBall && placer && snap.b[3] < 0) role = `${placer[P.NAME]} is setting stone ${snap.pc + 1} down — get the ball!`;
         else if (!alive) role = 'You are out — watching your team';
