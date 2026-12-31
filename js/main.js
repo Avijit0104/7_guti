@@ -7,6 +7,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Sim } from './sim.js';
 import { HostNet, GuestNet, makeCode, getIce } from './net.js';
+import { RoomListing } from './rooms.js';
 import { sfx, unlockAudio, toggleMute } from './audio.js';
 import { loadRiggedModels } from './rigged.js';
 import { glowPulse } from './glow.js';
@@ -97,6 +98,17 @@ document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 // ---------- state ----------
 let mode = 'menu';          // menu | solo | host | guest
 let sim = null, hostNet = null, guestNet = null;
+// Friends Night's open rooms (js/rooms.js): the host's room is listed while it lives; "Show on Friends Night"
+// lets anyone join from the hub while the room waits in the lobby.
+const listing = new RoomListing();
+hud.getPics = () => portraits;
+let roomOpen = true;
+try { roomOpen = localStorage.getItem('sg_open') !== '0'; } catch (_) { /* private mode */ }
+function roomInfo() {
+  if (!sim || mode !== 'host') return null;
+  const humans = sim.players.filter((p) => !p.bot).length;
+  return { host: playerName(), players: humans, max: sim.teamSize * 2, open: roomOpen && sim.phase === 'lobby' && humans < sim.teamSize * 2 };
+}
 let myId = -1, snap = null, teamSize = 3;
 const SLOW_TIME = 0.8;
 let slowmoT = 0;
@@ -249,6 +261,7 @@ function createRoom() {
         mode = 'host';
         $('lobCode').textContent = code; $('menuMsg').textContent = '';
         hud.show('lobby');
+        listing.start(code, roomInfo);
       },
       onData: (conn, m) => {
         if (!sim || !m || typeof m !== 'object') return;
@@ -323,6 +336,7 @@ function joinRoom(codeRaw) {
   } catch (err) { $('menuMsg').textContent = 'Multiplayer is unavailable: ' + err.message; }
 }
 function leave(msg) {
+  listing.stop();
   if (hostNet) hostNet.close();
   if (guestNet) guestNet.close();
   hostNet = guestNet = null;
@@ -342,7 +356,7 @@ let myChar = 0;
 try { const c = parseInt(localStorage.getItem('sg_char'), 10); if (c >= 0 && c < CHARACTER_NAMES.length) myChar = c; } catch (_) { /* private mode */ }
 let portraits = null;
 function getPortraits() {
-  if (!portraits) portraits = characterPortraits(renderer, undefined, undefined, () => { showMyChar(); refreshPicker(); });
+  if (!portraits) portraits = characterPortraits(renderer, undefined, undefined, () => { showMyChar(); refreshPicker(); hud.cache.lobby = null; });
   return portraits;
 }
 function refreshPicker() { for (const b of $('charGrid').children) b.querySelector('img').src = portraits[+b.dataset.c]; }
@@ -434,6 +448,8 @@ showFieldChoice();
 try { $('inName').value = localStorage.getItem('sg_name') || ''; } catch (_) { /* private mode */ }
 const roomParam = new URLSearchParams(location.search).get('room');
 if (roomParam) $('inCode').value = roomParam.toUpperCase().slice(0, 5);
+// opened from an invite link or Friends Night's Join button: join straight away (the menu stays if it fails)
+if (roomParam && /^[A-Za-z]{5}$/.test(roomParam)) setTimeout(() => { if (mode === 'menu') joinRoom(roomParam); }, 600);
 $('sizes').addEventListener('click', (e) => {
   const n = +e.target.dataset.n;
   if (!n) return;
@@ -468,6 +484,10 @@ if ($('lobTeamB')) $('lobTeamB').onclick = () => {
 if ($('btnFull')) $('btnFull').onclick = toggleFullscreenMode;
 if ($('btnMenuFull')) $('btnMenuFull').onclick = toggleFullscreenMode;
 if ($('btnLobbyFull')) $('btnLobbyFull').onclick = toggleFullscreenMode;
+if ($('chkOpen')) {
+  $('chkOpen').checked = roomOpen;
+  $('chkOpen').onchange = () => { roomOpen = $('chkOpen').checked; try { localStorage.setItem('sg_open', roomOpen ? '1' : '0'); } catch (_) { /* private mode */ } listing.touch(); };
+}
 $('btnCopy').onclick = async () => {
   const url = location.origin + location.pathname + '?room=' + $('lobCode').textContent;
   try { await navigator.clipboard.writeText(url); $('btnCopy').textContent = 'Link copied!'; }
@@ -599,6 +619,7 @@ function frame(now) {
   }
   while (events.length) handleEvent(events.shift());
   if (world.crowd) world.crowd.update(dt);
+  if (mode === 'host') listing.touch();
   syncField();
 
   if (snap) {

@@ -56,25 +56,34 @@ export class Hud {
   }
 
   lobby(snap, myId, isHost) {
-    const key = snap.p.map((r) => r[P.NAME] + r[P.TEAM] + (r[P.FLAGS] & 2) + '/' + r[P.CHAR]).join('|') + myId;
+    const pics = this.getPics ? this.getPics() : null;
+    const key = snap.p.map((r) => r[P.NAME] + r[P.TEAM] + (r[P.FLAGS] & 2) + '/' + r[P.CHAR]).join('|') + myId + (pics ? pics.length + (pics[0] || '').length : 0) + isHost;
     this._set('lobby', key, () => {
-      const li = (r) => `<li class="${r[P.FLAGS] & 2 ? 'bot' : ''} ${r[P.ID] === myId ? 'me' : ''}">${esc(r[P.NAME])}${r[P.FLAGS] & 2 ? ' (bot)' : ''}${r[P.ID] === myId ? ' (you)' : ''}<small class="lob-char">${esc(CHARACTER_NAMES[r[P.CHAR]] || '')}</small></li>`;
-      this.el.lobA.innerHTML = snap.p.filter((r) => r[P.TEAM] === 0).map(li).join('');
-      this.el.lobB.innerHTML = snap.p.filter((r) => r[P.TEAM] === 1).map(li).join('');
+      const li = (r, i) => {
+        const bot = r[P.FLAGS] & 2, me = r[P.ID] === myId, pic = pics && pics[r[P.CHAR]];
+        const badge = me ? '<em class="you">You</em>' : bot ? '<em>Bot</em>' : '';
+        return `<li class="${bot ? 'bot' : ''} ${me ? 'me' : ''}" style="--i:${i}">${pic ? `<img alt="" src="${pic}">` : '<span class="ph"></span>'}`
+          + `<span class="who"><b>${esc(r[P.NAME])}</b><small>${esc(CHARACTER_NAMES[r[P.CHAR]] || '')}</small></span>${badge}</li>`;
+      };
+      const team = (t) => snap.p.filter((r) => r[P.TEAM] === t);
+      for (const [t, ul, cnt] of [[0, this.el.lobA, 'lobCntA'], [1, this.el.lobB, 'lobCntB']]) {
+        const rows = team(t);
+        ul.innerHTML = rows.map(li).join('');
+        const humans = rows.filter((r) => !(r[P.FLAGS] & 2)).length;
+        if ($(cnt)) $(cnt).textContent = `${humans} player${humans === 1 ? '' : 's'} · ${rows.length - humans} bot${rows.length - humans === 1 ? '' : 's'}`;
+      }
       const me = snap.p.find((r) => r[P.ID] === myId);
       const myTeam = me ? me[P.TEAM] : 0;
       const targetTeam = myTeam ^ 1;
       const targetHasBot = snap.p.some((r) => r[P.TEAM] === targetTeam && (r[P.FLAGS] & 2));
       const btn = $('btnSwitchTeam');
-      if (btn) {
-        btn.innerHTML = `Switch to ${TEAMS[targetTeam].name} Team ${targetTeam === 0 ? '🔴' : '🔵'}`;
-        btn.disabled = !targetHasBot;
-      }
+      if (btn) { btn.textContent = `Move to ${TEAMS[targetTeam].name}`; btn.disabled = !targetHasBot; }
       if ($('lobTeamA')) $('lobTeamA').classList.toggle('active-team', myTeam === 0);
       if ($('lobTeamB')) $('lobTeamB').classList.toggle('active-team', myTeam === 1);
     });
     $('btnStart').classList.toggle('hidden', !isHost);
     $('lobWait').classList.toggle('hidden', isHost);
+    if ($('lobOpenRow')) $('lobOpenRow').classList.toggle('hidden', !isHost);
   }
 
   // extra: { st: rows [id, name, team, char, knock, best, place, hits, catches, outs, score, bot], mvp: [id, id], myId, pics, record }

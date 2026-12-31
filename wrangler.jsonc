@@ -1,5 +1,6 @@
 // Cloudflare deploy settings (Workers & Pages builds this on every push to main).
-// The site is the static files in this folder; worker.js only answers /api/turn (TURN relay credentials).
+// The site is the static files in this folder; worker.js answers /api/turn (TURN relay credentials), and
+// /api/room and /live (the list of rooms Friends Night shows), kept in one Durable Object.
 {
   "name": "7-guti",
   "main": "worker.js",
@@ -7,5 +8,7 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS"
-  }
+  },
+  "durable_objects": { "bindings": [{ "name": "DIRECTORY", "class_name": "DirectoryObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DirectoryObject"] }]
 }

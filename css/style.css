@@ -196,3 +196,88 @@ details { font-size: 13px; opacity: .9; } details ul { margin: 6px 0 0; padding-
 label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 12px; opacity: .8; }
 label.check input { width: 16px; height: 16px; accent-color: #ffe066; }
 #btnJoin:disabled { opacity: .55; cursor: wait; }
+
+/* ---------- modern menu and lobby (Dec 2026) ---------- */
+:root { --glass: rgba(20, 18, 24, .8); --line: rgba(255,255,255,.1); --line2: rgba(255,255,255,.18); --soft: rgba(255,255,255,.06);
+  --muted: rgba(255,255,255,.62); --amber: #ffc65a; --amber2: #ff9f43; --red: #ff6b5e; --blue: #5aa8ff; }
+.screen { background: radial-gradient(120% 90% at 50% 0%, rgba(255,170,90,.12), rgba(12,10,16,.5) 55%, rgba(8,8,12,.82)); }
+.card { background: var(--glass); border: 1px solid var(--line); border-radius: 22px; padding: 20px 22px; gap: 12px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.screen:not(.hidden) > .card { animation: cardIn .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+h1 { color: #fff; letter-spacing: -.5px; font-weight: 800; }
+h1 small { color: var(--muted); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; }
+.tag { color: var(--muted); opacity: 1; font-size: 13.5px; }
+.row { font-size: 13px; color: var(--muted); }
+input { background: var(--soft); border: 1px solid var(--line2); border-radius: 12px; transition: border-color .15s, background .15s; }
+input:focus { border-color: var(--amber); background: rgba(255,255,255,.09); }
+.seg { border: 1px solid var(--line2); border-radius: 12px; padding: 3px; gap: 2px; background: rgba(0,0,0,.25); }
+.seg button { border-radius: 9px; padding: 7px 11px; color: rgba(255,255,255,.8); transition: background .18s, color .18s; }
+.seg button.on { background: linear-gradient(180deg, #ffd56b, var(--amber2)); color: #2a1606; box-shadow: 0 2px 8px rgba(255,159,67,.35); }
+.seg button:disabled:not(.on) { opacity: .45; }
+.card > button, .col > button, .row.join button { border-radius: 14px; background: var(--soft); border: 1px solid var(--line2); font-weight: 700; transition: background .15s, transform .08s, box-shadow .15s; }
+.card > button:hover, .col > button:hover, .row.join button:hover { background: rgba(255,255,255,.11); }
+.card > button:active, .col > button:active, .lobby-card button:active { transform: scale(.98); }
+.card > button.primary, .col > button.primary, .lobby-card button.primary { background: linear-gradient(180deg, #ffd56b, var(--amber2)); color: #2a1606; border: 0; box-shadow: 0 8px 22px rgba(255,150,60,.35); }
+.charbtn { background: linear-gradient(135deg, rgba(255,198,90,.12), rgba(255,255,255,.04)); border: 1px solid var(--line2); border-radius: 16px; }
+.charbtn b { color: #fff; } .charbtn i { color: var(--amber); }
+details summary { color: var(--muted); }
+.pill { border-radius: 999px; background: var(--soft); border: 1px solid var(--line2); padding: 8px 14px; font-weight: 700; font-size: 13px; }
+
+/* lobby */
+.lobby-card { width: min(860px, 100%); }
+.room-chip small { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.room-chip h2 { font-size: 30px; line-height: 1.05; } .room-chip h2 span { color: var(--amber); letter-spacing: .18em; font-variant-numeric: tabular-nums; }
+.head-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.lobby-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.teams { gap: 10px; }
+.team-col { padding: 10px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.team-col::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--tc); opacity: .9; }
+.team-col.red { --tc: var(--red); } .team-col.blue { --tc: var(--blue); }
+.team-col.active-team { border-color: color-mix(in srgb, var(--tc) 70%, transparent); background: color-mix(in srgb, var(--tc) 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 35%, transparent), 0 10px 24px rgba(0,0,0,.25); }
+.team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.team-head h3 { margin: 0; font-size: 15px; letter-spacing: .04em; } h3.red { color: var(--red); } h3.blue { color: var(--blue); }
+.team-count { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.teams ul { display: flex; flex-direction: column; gap: 6px; line-height: 1.2; }
+.teams li { display: flex; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; border-radius: 12px; background: rgba(0,0,0,.22); border: 1px solid transparent;
+  animation: rowIn .28s ease-out both; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.teams li img, .teams li .ph { width: 34px; height: 44px; border-radius: 9px; object-fit: cover; object-position: 50% 15%; background: rgba(255,255,255,.08); flex: none; }
+.teams li .who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.teams li .who b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teams li .who small { font-size: 11px; color: var(--muted); }
+.teams li em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--muted); }
+.teams li em.you { background: var(--amber); color: #2a1606; }
+.teams li.me { border-color: rgba(255,198,90,.45); color: inherit; font-weight: inherit; }
+.teams li.bot { opacity: .62; }
+.lobby-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.opt-group { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+.opt-title { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+.switch { flex-direction: row; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; opacity: 1; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch i { flex: none; width: 40px; height: 24px; border-radius: 999px; background: rgba(255,255,255,.18); position: relative; transition: background .2s; }
+.switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.switch input:checked + i { background: linear-gradient(180deg, #ffd56b, var(--amber2)); }
+.switch input:checked + i::after { transform: translateX(16px); }
+.switch input:focus-visible + i { outline: 2px solid var(--amber); outline-offset: 2px; }
+.switch span { display: flex; flex-direction: column; font-weight: 600; } .switch small { color: var(--muted); font-weight: 400; font-size: 11.5px; }
+.lob-actions { display: flex; flex-direction: column; gap: 8px; }
+.lob-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lobby-card button { font: inherit; color: inherit; cursor: pointer; }
+.lobby-card .ghost, #btnSwitchTeam { padding: 11px 12px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line2); font-weight: 700; font-size: 14px; transition: background .15s; }
+.lobby-card .ghost:hover { background: rgba(255,255,255,.11); }
+.lobby-card .ghost:disabled { opacity: .45; cursor: not-allowed; }
+.lobby-card #btnStart { padding: 14px; border-radius: 16px; font-size: 17px; font-weight: 800; }
+.lobby-card .link { background: none; border: 0; color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px; }
+.lobby-card .link:hover { color: #fff; }
+/* wide screens and phones held sideways: teams on the left, options and buttons on the right */
+@media (min-width: 640px) { .lobby-grid { grid-template-columns: 1.55fr 1fr; align-items: start; } }
+@media (max-height: 460px) and (min-width: 560px) {
+  .lobby-card { padding: 12px 14px; gap: 8px; } .room-chip h2 { font-size: 22px; } #lobHint { display: none; }
+  .lobby-grid { grid-template-columns: 1.5fr 1fr; gap: 10px; }
+  .teams li { padding: 3px 6px 3px 3px; } .teams li img, .teams li .ph { width: 26px; height: 34px; }
+  .opt-group { padding: 9px; gap: 7px; } .lob-actions { gap: 6px; } .lobby-card #btnStart { padding: 10px; }
+  .lobby-card .ghost { padding: 8px 10px; font-size: 13px; }
+}
+@media (max-width: 420px) { .head-btns .icon { display: none; } .room-chip h2 { font-size: 26px; } }
+@media (prefers-reduced-motion: reduce) { .screen:not(.hidden) > .card, .teams li { animation: none; } }
