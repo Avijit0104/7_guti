@@ -13,7 +13,7 @@ export class Hud {
   constructor() {
     this.el = {
       hud: $('hud'), scA: $('scA'), scB: $('scB'), timer: $('timer'), pips: [...$('pips').children], role: $('role'), placeBar: $('placeBar'), placeTxt: $('placeTxt'), placeFill: $('placeFill'),
-      banner: $('banner'), feed: $('feed'), charge: $('charge'), fill: $('chargeFill'), cross: $('cross'),
+      banner: $('banner'), feed: $('feed'), cross: $('cross'),
       bThrow: $('btnThrow'), bAct: $('btnAct'), bCall: $('btnCall'), bCam: $('btnCam'), sides: [...document.querySelectorAll('#top .side')],
       menu: $('menu'), lobby: $('lobby'), result: $('result'), lobA: $('lobA'), lobB: $('lobB'),
     };
@@ -166,14 +166,11 @@ export class Hud {
       e.bAct.classList.toggle('off', v === 0 || v === 3); e.bAct.classList.toggle('go', v === 1); e.bAct.textContent = v === 3 ? 'SET…' : v === 2 ? 'DROP' : 'GRAB';
     });
     this._set('cam', st.fpp, (v) => { e.bCam.textContent = v ? 'FPP' : 'TPP'; });
-    this._set('chg', st.charging, (v) => e.charge.classList.toggle('on', v));
     if (st.charging) {
-      const pc = Math.round(st.charge * 100);
-      e.fill.style.setProperty('--p', pc + '%');
-      e.charge.classList.toggle('shaky', st.charge > 0.9);
       if (!e.aimTip) e.aimTip = document.getElementById('aimTip');
-      const tip = st.aimHit === 'stack' ? 'On the stack!' : st.aimHit === 'enemy' ? 'On target!' : st.aimHit === 'mate' ? 'Pass' : st.charge < 0.04 ? (st.touch ? 'Slide up for power' : '') : '';
-      this._set('aimTip', tip, (v) => { e.aimTip.textContent = v; e.aimTip.className = v ? 'on ' + (st.aimHit || '') : ''; });
+      const tip = st.cancelArmed ? 'Let go to cancel' : st.aimHit === 'stack' ? 'On the stack!' : st.aimHit === 'enemy' ? 'On target!' : st.aimHit === 'mate' ? 'Pass' : '';
+      const cls = st.cancelArmed ? 'cancel' : st.aimHit || '';
+      this._set('aimTip', tip + cls, () => { e.aimTip.textContent = tip; e.aimTip.className = tip ? 'on ' + cls : ''; });
     } else this._set('aimTip', '', () => { if (e.aimTip) { e.aimTip.textContent = ''; e.aimTip.className = ''; } });
   }
 }

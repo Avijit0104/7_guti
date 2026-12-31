@@ -70,7 +70,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #aimTip { position: absolute; left: 50%; top: calc(50% + 140px); transform: translateX(-50%); font-weight: 800; font-size: 14px; letter-spacing: .3px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; opacity: 0; transition: opacity .1s; white-space: nowrap; }
 .touch #aimTip { top: calc(50% + 60px); }
 #aimTip.on { opacity: 1; }
-#aimTip.stack { color: #8dff8a; } #aimTip.enemy { color: #ff8a7d; } #aimTip.mate { color: #9fdcff; }
+#aimTip.stack { color: #8dff8a; } #aimTip.cancel { color: #ffd0c8; } #aimTip.enemy { color: #ff8a7d; } #aimTip.mate { color: #9fdcff; }
 #keys { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; background: rgba(0,0,0,.4); padding: 4px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
 .touch #keys { display: none; }
 

@@ -56,7 +56,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 ### Mobile & Touch
 - **Left Screen / Joystick**: Move
 - **Right Screen**: Drag to aim / look around
-- **THROW Button**: Press and slide your thumb up for power (further up = harder), sideways to aim, let go to throw; slide back down onto the button to cancel
+- **THROW Button**: Tap to throw at the best target (the stack, or the opponent you face). Or drag from it to move the target ring (further = further away) and let go; hold the ring still a moment and it shrinks for a surer throw. Slide back onto the button before letting go to cancel
 - **GRAB Button**: Pick up stones / ball or rebuild stack
 - **JUMP Button**: Jump
 - **TPP / FPP Button**: Toggle camera perspective

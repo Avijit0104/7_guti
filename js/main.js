@@ -14,6 +14,7 @@ import { CHARACTER_NAMES, CAST } from './cast.js';
 import { loadKidPeople as loadPeople } from './kidperson.js';
 import { characterPortraits } from './portraits.js';
 import { Minimap } from './minimap.js';
+import { solveThrow, targets, snapTo, autoTarget, MAX_RANGE } from './aim.js';
 
 const $ = (id) => document.getElementById(id);
 const input = new Input();
@@ -97,10 +98,12 @@ document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 let mode = 'menu';          // menu | solo | host | guest
 let sim = null, hostNet = null, guestNet = null;
 let myId = -1, snap = null, teamSize = 3;
-let fpp = false, charge = 0, holdT = 0, charging = false, netAcc = 0, sendAcc = 0, time = 0;
+let fpp = false, holdT = 0, charging = false, netAcc = 0, sendAcc = 0, time = 0;
 let wasMatchEnd = false;
 const me = { x: 0, y: 0, z: 9, vy: 0, yaw: 0, pitch: -0.12, mv: 0, tp: -1 };
-const aimVel = [0, 0, 0];
+const aimVel = [0, 0, 0], aimV = new THREE.Vector3();
+let aimSol = null, aimPt = null, aimSteady = 0, aimCancel = false;
+const gaussish = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15; // about a normal spread, never wild
 const events = [];
 
 function nameOf(id) {
@@ -132,7 +135,7 @@ function handleEvent(e) {
   else if (e.k === 'roundEnd' && e.w >= 0 && e.w === teamOf(myId)) buzz([40, 60, 40, 60, 80]);
   switch (e.k) {
     case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>${tname(e.at)} attacks</small>`); break;
-    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Press THROW and slide up for power, sideways to aim. Let go to throw</small>' : 'Your throw!<small>Hold the mouse button for power, aim with the mouse, let go to throw</small>', 3); else hud.feed(`${tag(e.id)} steps up to throw`); break;
+    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Tap THROW to throw at the stack, or drag from it to aim and let go</small>' : 'Your throw!<small>Hold the mouse button, point at the stack, let go</small>', 3); else hud.feed(`${tag(e.id)} steps up to throw`); break;
     case 'throw': sfx.throw(); break;
     case 'bounce': sfx.bounce(e.v); break;
     case 'miss': sfx.miss(); hud.feed(`${tag(e.id)} missed the stack`); break;
@@ -201,7 +204,7 @@ function showMenuRecord() { const el = $('menuRecord'); if (el) el.textContent =
 showMenuRecord();
 
 // ---------- starting / leaving ----------
-function resetLocal() { me.tp = -1; me.vy = 0; me.pitch = -0.12; charge = 0; charging = false; snap = null; view.A = view.B = null; }
+function resetLocal() { me.tp = -1; me.vy = 0; me.pitch = -0.12; charging = false; aimSol = null; aimPt = null; snap = null; view.A = view.B = null; }
 function playerName() {
   const n = ($('inName').value || '').trim().slice(0, 14) || 'Player';
   try { localStorage.setItem('sg_name', n); } catch (_) { /* private mode */ }
@@ -500,24 +503,46 @@ function controlLocal(dt) {
   });
 
   if (hasBall && alive) {
-    // Power: on a phone, how far the thumb slid up from THROW; with the mouse or F, it fills while held and
-    // stays full. Full power makes the aim shake a little, so a softer, steadier throw is often the better one.
+    // Aim by target (js/aim.js): a tap throws at the best target, a drag moves the target ring, the mouse or F puts
+    // it where the crosshair meets the ground. The game works out the throw itself, so there is no power to judge.
+    // Holding still for a moment steadies the aim: the ring shrinks and the throw gets more accurate.
     if (inp.throwHeld) {
-      if (!charging) { charging = true; charge = 0; holdT = 0; }
+      if (!charging) { charging = true; holdT = 0; }
       holdT += dt;
-      if (inp.pull >= 0) charge += (inp.pull - charge) * Math.min(1, dt * 18);
-      else charge = 1 - Math.pow(1 - Math.min(1, holdT / 1.1), 1.6); // full in about a second
+      const list = targets(snap, myId, view.disp);
+      let pt;
+      if (inp.pull >= 0 && !inp.dragged) pt = autoTarget(me, snap, list, row[P.TEAM] !== snap.at);
+      else if (inp.pull >= 0) {
+        // the drag, turned to the ground the way the camera looks: up the screen is away from you
+        const f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion); f.y = 0; f.normalize();
+        const L = Math.hypot(inp.pullX, inp.pullY), r = Math.max(110, innerHeight * 0.3), k = Math.min(1, L / r);
+        const ux = inp.pullX / (L || 1), uy = -inp.pullY / (L || 1);
+        const dx = f.x * uy - f.z * ux, dz = f.z * uy + f.x * ux, dist = 3 + (MAX_RANGE - 3) * k;
+        pt = snapTo({ x: me.x + dx * dist, z: me.z + dz * dist }, list);
+      } else {
+        // the crosshair's ray from the camera down to the ground, no further than the throw can reach
+        const o = view.camera.position, f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion);
+        let t = f.y < -0.02 ? (0.3 - o.y) / f.y : 1e9, gx = o.x + f.x * t, gz = o.z + f.z * t;
+        const ddx = gx - me.x, ddz = gz - me.z, dd = Math.hypot(ddx, ddz);
+        if (!(dd <= MAX_RANGE)) { const h = Math.hypot(f.x, f.z) || 1; gx = me.x + f.x / h * MAX_RANGE; gz = me.z + f.z / h * MAX_RANGE; }
+        pt = snapTo({ x: gx, z: gz }, list);
+      }
+      aimPt = pt; aimCancel = !!inp.inDead;
+      const sol = solveThrow(me, pt);
+      aimSol = sol;
+      aimVel[0] = sol.v[0]; aimVel[1] = sol.v[1]; aimVel[2] = sol.v[2];
     }
-    const wob = charge > 0.9 ? (charge - 0.9) * 10 : 0;
-    const wy = me.yaw + wob * 0.03 * Math.sin(time * 9.3), wp = me.pitch + wob * 0.025 * Math.sin(time * 12.7 + 1);
+    aimSteady = Math.min(1, holdT / 0.9);
     if (inp.release && charging) {
-      if (!inp.cancel && charge >= 0.04) doAction({ k: 'throw', d: aimDir(wy, wp), p: Math.max(0.05, charge) });
-      else if (inp.cancel) hud.feed('Throw cancelled');
-      charging = false; charge = 0;
+      if (!inp.cancel && aimSol) {
+        // a little spread: about 3.4 degrees on a quick tap, 2.2 once the aim has settled (tested: about 70% and 90% on the stack)
+        const sp = (3.4 - 1.2 * aimSteady) * Math.PI / 180, ang = gaussish() * sp, c = Math.cos(ang), sn = Math.sin(ang);
+        const d = aimSol.d, nd = [d[0] * c - d[2] * sn, d[1] + gaussish() * sp * 0.6, d[0] * sn + d[2] * c];
+        doAction({ k: 'throw', d: nd, p: Math.max(0, Math.min(1, aimSol.p * (1 + gaussish() * sp * 0.3))) });
+      } else if (inp.cancel) hud.feed('Throw cancelled');
+      charging = false; aimSol = null; aimPt = null;
     }
-    const d = aimDir(wy, wp), sp = C.THROW_MIN + (C.THROW_MAX - C.THROW_MIN) * charge;
-    aimVel[0] = d[0] * sp; aimVel[1] = d[1] * sp; aimVel[2] = d[2] * sp;
-  } else { charging = false; charge = 0; }
+  } else { charging = false; aimSol = null; aimPt = null; }
   if (inp.act && alive) doAction({ k: 'act' });
   if (inp.call && alive) doAction({ k: 'call' });
   if (inp.emote && alive) doAction({ k: 'emote' });
@@ -568,10 +593,10 @@ function frame(now) {
     if (mode !== 'menu') {
       if (wasMatchEnd && snap.ph !== 'matchEnd' && hud.screen === 'result') hud.show('game');
       wasMatchEnd = snap.ph === 'matchEnd';
-      hud.update(snap, myId, { fpp, charging, charge, aimHit: view.aimHit, touch: input.isTouch });
+      hud.update(snap, myId, { fpp, charging, steady: aimSteady, cancelArmed: charging && aimCancel, aimHit: view.aimHit, touch: input.isTouch });
     }
     const orbit = mode === 'menu' || inLobby;
-    view.update(dt, { myId, me: mode === 'menu' ? null : me, fpp, aiming: charging, aimVel, time });
+    view.update(dt, { myId, me: mode === 'menu' ? null : me, fpp, aiming: charging && !aimCancel, aimVel, aimPt, steady: aimSteady, time });
     if (orbit) {
       const a = time * 0.12;
       camera.position.set(Math.sin(a) * 15, 5.5, Math.cos(a) * 15);

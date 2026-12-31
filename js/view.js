@@ -140,6 +140,9 @@ export class View {
     this.land = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
     this.land.rotation.x = -Math.PI / 2; this.land.visible = false; this.land.renderOrder = 3;
     scene.add(this.land);
+    // the target ring of a throw: its size is how far the ball may stray (shrinks as you hold the aim steady)
+    this.aimRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    this.aimRing.rotation.x = -Math.PI / 2; this.aimRing.renderOrder = 3; this.aimRing.visible = false; scene.add(this.aimRing);
     this.lockRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
     this.lockRing.rotation.x = -Math.PI / 2; this.lockRing.visible = false; this.lockRing.renderOrder = 3;
     scene.add(this.lockRing);
@@ -413,7 +416,7 @@ export class View {
     if (th) { this.turnRing.position.set(th.x, 0.05, th.z); this.turnRing.scale.setScalar(1 + Math.sin(ctx.time * 5) * 0.08); }
 
     // ---- aim arc
-    this.arc.visible = this.land.visible = this.lockRing.visible = false;
+    this.arc.visible = this.land.visible = this.lockRing.visible = this.aimRing.visible = false;
     this.aimHit = null;
     if (ctx.aiming && ctx.me) {
       const hp = handPos(ctx.me), v = ctx.aimVel, step = 1 / 60, dampK = Math.pow(1 - C.BALL_DAMP, step);
@@ -458,6 +461,13 @@ export class View {
         this.lockRing.scale.setScalar(1 + Math.sin(ctx.time * 8) * 0.08);
       }
       this.aimHit = hit;
+      if (ctx.aimPt) {
+        const dist = Math.hypot(ctx.aimPt.x - hp[0], ctx.aimPt.z - hp[2]), sp = (3.4 - 1.2 * (ctx.steady || 0)) * Math.PI / 180;
+        this.aimRing.visible = true;
+        this.aimRing.position.set(ctx.aimPt.x, 0.06, ctx.aimPt.z);
+        this.aimRing.scale.setScalar(Math.max(0.3, dist * Math.tan(sp) * 1.6));
+        this.aimRing.material.color.setHex(hit ? col : 0xffe066);
+      }
     }
     // ---- ball trail
     const flying = this.ball.visible && B.b[3] < 0 && (B.fl || B.ph === 'scramble') && this._ballSpeed > 6;
