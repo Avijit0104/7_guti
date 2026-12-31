@@ -12,7 +12,7 @@ import { sfx, unlockAudio, toggleMute } from './audio.js';
 import { loadRiggedModels } from './rigged.js';
 import { glowPulse } from './glow.js';
 import { CHARACTER_NAMES, CAST } from './cast.js';
-import { loadKidPeople as loadPeople } from './kidperson.js';
+import { loadKidPeople as loadPeople, KidPerson } from './kidperson.js';
 import { characterPortraits } from './portraits.js';
 import { Minimap } from './minimap.js';
 import { solveThrow, targets, MAX_RANGE, pulseAt, strengthOf } from './aim.js';
@@ -361,15 +361,19 @@ function leave(msg) {
 let myChar = 0;
 try { const c = parseInt(localStorage.getItem('sg_char'), 10); if (c >= 0 && c < CHARACTER_NAMES.length) myChar = c; } catch (_) { /* private mode */ }
 let portraits = null;
+// set once the new kids have loaded (or failed to): until then no old figure or picture is shown
+let kidsDone = false;
 function getPortraits() {
+  if (!kidsDone) return null;
   if (!portraits) portraits = characterPortraits(renderer, 210, 280, () => { showMyChar(); refreshPicker(); hud.cache.lobby = null; });
   return portraits;
 }
-function refreshPicker() { for (const b of $('charGrid').children) b.querySelector('img').src = portraits[+b.dataset.c]; }
+function refreshPicker() { if (portraits) for (const b of $('charGrid').children) b.querySelector('img').src = portraits[+b.dataset.c]; }
 function showMyChar() {
   $('charName').textContent = CHARACTER_NAMES[myChar];
   if ($('charBn')) $('charBn').textContent = CAST[myChar].bn || '';
   if (portraits) $('charImg').src = portraits[myChar];
+  $('btnChar').classList.toggle('loading', !portraits);
   const img = $('charImg'); img.classList.remove('swap'); void img.offsetWidth; img.classList.add('swap');
 }
 function chooseChar(c) {
@@ -382,13 +386,13 @@ function chooseChar(c) {
 }
 let pickReturn = 'menu';
 function openPicker() {
-  const pics = getPortraits();
+  const pics = getPortraits() || [];
   const grid = $('charGrid');
   if (!grid.children.length) {
     CHARACTER_NAMES.forEach((n, i) => {
       const b = document.createElement('button');
       b.className = 'char-card'; b.dataset.c = i;
-      b.innerHTML = `<img alt="" src="${pics[i]}"><span>${CAST[i].star ? '★ ' : ''}${n}</span>`;
+      b.innerHTML = `<img alt="" src="${pics[i] || ''}"><span>${CAST[i].star ? '★ ' : ''}${n}</span>`;
       if (CAST[i].star) b.classList.add('star');
       b.onclick = () => chooseChar(i);
       grid.appendChild(b);
@@ -429,7 +433,11 @@ try { applyField(localStorage.getItem('sg_field') || 'normal', localStorage.getI
 function syncField() {
   if (mode === 'guest' && snap && snap.fs && (snap.fs !== FIELD.size || snap.ly !== FIELD.layout)) applyField(snap.fs, snap.ly);
   const k = FIELD.size + '|' + FIELD.layout;
-  if (k !== builtField) { builtField = k; world.rebuild(); if (world.crowdOff && world.crowd) world.crowd.visible = false; }
+  if (k !== builtField) {
+    builtField = k; world.rebuild();
+    if (world.crowd && kidsDone) { if (view.allowFallback) world.crowd.showOld(); else try { world.crowd.useKids(KidPerson, CAST.length); } catch (_) { /* keep them hidden */ } }
+    if (world.crowdOff && world.crowd) world.crowd.visible = false;
+  }
 }
 function pickField(size, layout) {
   try { localStorage.setItem('sg_field', size); localStorage.setItem('sg_layout', layout); } catch (_) { /* private mode */ }
@@ -749,6 +757,13 @@ try {
   w.onmessage = hostHeartbeat;
 } catch (_) { setInterval(hostHeartbeat, 100); }
 
+// While the kids load, the play buttons wait and say so, so no game starts with stand-in figures
+function setKidsLoading(on) {
+  for (const id of ['btnSolo', 'btnCreate', 'btnJoin']) { const b = $(id); if (!b) continue; b.disabled = on; b.classList.toggle('kids-wait', on); }
+  const n = $('kidsLoading'); if (n) n.classList.toggle('hidden', !on);
+}
+if (!new URLSearchParams(location.search).get('chars')) setKidsLoading(true);
+else { kidsDone = true; view.allowFallback = true; if (world.crowd) world.crowd.showOld(); }
 startBackground();
 hud.show('menu');
 // The rigged characters load in the background; the game is playable with the built-in figures meanwhile.
@@ -756,7 +771,10 @@ hud.show('menu');
 if (new URLSearchParams(location.search).get('chars') === 'kaykit') loadRiggedModels().then((ok) => { if (ok) view.rebuildCharacters(); });
 // The nine kids (about 6 MB) load in the background; the code-built figures stand in until then.
 else if (!new URLSearchParams(location.search).get('chars')) loadPeople().then((ok) => {
-  if (!ok) return;
+  kidsDone = true;
+  setKidsLoading(false);
+  if (!ok) { view.allowFallback = true; view.rebuildCharacters(); if (world.crowd) world.crowd.showOld(); getPortraits(); showMyChar(); return; }
+  if (world.crowd) try { world.crowd.useKids(KidPerson, CAST.length); } catch (err) { console.warn('crowd kids failed', err); }
   view.rebuildCharacters();
   portraits = null; // redraw the picker portraits with the real characters
   if (!$('charPick').classList.contains('hidden')) { $('charGrid').innerHTML = ''; openPicker(); }

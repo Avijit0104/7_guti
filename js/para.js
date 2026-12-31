@@ -165,12 +165,32 @@ class Crowd {
       k.mesh.geometry.computeBoundingSphere(); k.mesh.geometry.boundingSphere.radius *= 1.6;
       k.group.position.set(p.x, p.y, p.z); k.group.rotation.y = p.face;
       k.baseY = p.y; k.ph = i * 1.7; k.cheer = 0;
+      k.group.visible = false; // hidden until the new kids load (useKids)
       scene.add(k.group);
       return k;
     });
+    this.waiting = true;
   }
   cheer(strength = 1) { for (const k of this.kids) k.cheer = Math.max(k.cheer, strength * (0.8 + Math.random() * 0.6)); }
-  set visible(v) { for (const k of this.kids) k.group.visible = v; }
+  set visible(v) { this._vis = v; for (const k of this.kids) k.group.visible = v && !this.waiting; }
+  // Until the new kids have loaded nobody watches; then they take the old figures' places.
+  // Make: the kid class (KidPerson); count: how many kids there are to pick from.
+  useKids(Make, count) {
+    this.waiting = false;
+    this.kids = this.kids.map((old, i) => {
+      const k = new Make({ id: 40 + i, outfit: (i * 5 + 3) % count, shirt: [0xe2483d, 0x2d6fd0, 0xf0b429, 0x3aa35a, 0xff7a3d, 0x8a5bd6][i % 6] });
+      k.label.visible = false; k.glow.visible = false;
+      if (k.mesh) k.mesh.castShadow = false;
+      k.group.position.copy(old.group.position); k.group.rotation.copy(old.group.rotation);
+      k.baseY = old.baseY; k.ph = old.ph; k.cheer = 0;
+      k.group.visible = this._vis !== false;
+      old.group.parent.add(k.group); old.group.parent.remove(old.group); old.dispose && old.dispose();
+      for (let f = 0; f < 2; f++) k.update(1 / 30, { alive: true, mv: 0, thr: 0, air: false, pitch: -0.15 });
+      return k;
+    });
+  }
+  // the new kids could not load: show the old figures after all
+  showOld() { this.waiting = false; this.visible = this._vis !== false; }
   update(dt) {
     // while nobody is cheering they only sway, so their pose is refreshed a few times a second, not every frame
     this.acc = (this.acc || 0) + dt;

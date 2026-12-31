@@ -318,7 +318,11 @@ export class View {
       if (CHARS === 'kaykit') h = new (riggedReady() ? RigHuman : Human)(opts);
       else if (CHARS === 'simple') h = new Human(opts);
       else if (peopleReady()) h = new Person({ ...opts, outfit: ci });
-      else h = new Kid({ ...opts, outfit: ci >= 0 ? CAST[ci % CAST.length].kid : -1 });
+      else {
+        h = new Kid({ ...opts, outfit: ci >= 0 ? CAST[ci % CAST.length].kid : -1 });
+        // the old code-built figure only shows if the new kids fail to load; until they arrive nothing shows
+        if (!this.allowFallback) h.group.visible = false;
+      }
       this.scene.add(h.group);
       c = { h, name: row[P.NAME], team: row[P.TEAM], char: row[P.CHAR] };
       this.chars.set(id, c);
@@ -379,6 +383,7 @@ export class View {
         dance: alive && (!!(b[P.FLAGS] & 16) || (B.ph === 'roundEnd' && B.lw === b[P.TEAM])),
         place: B.ph === 'scramble' && B.pi === id, placeT: (B.pf || 0) * placeTime(Math.min(6, B.pc)), ball: B.b[3] === id, alive, thr: b[P.THR], pitch: d.pitch });
       if (id === ctx.myId && ctx.fpp && alive) h.group.visible = false;
+      if (!peopleReady() && !this.allowFallback && CHARS !== 'kaykit' && CHARS !== 'simple') h.group.visible = false;
       // name tags: not for yourself, and not when someone is right in front of the camera (they would fill the screen)
       h.label.visible = alive && id !== ctx.myId && this.camera.position.distanceToSquared(h.group.position) > 9;
       // 'PASS' bubble over a player who is calling for the ball

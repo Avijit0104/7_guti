@@ -138,7 +138,8 @@ function attackers(sim, dt) {
   for (const p of bots) {
     if (p.cd > 0) { p.mv = 0; continue; } // bending down to pick up / set down a stone
     const danger = holder ? Math.hypot(holder.x - p.x, holder.z - p.z) : 99;
-    const weave = danger < 10 ? 0.75 : 0.25;
+    // they zig-zag to dodge, but less when a person holds the ball, so a person's well-aimed throw can land
+    const weave = danger < 10 ? (holder && !holder.bot ? 0.35 : 0.75) : 0.25;
     if (p.carry >= 0) {
       if (p.carry === need) {
         // Setting the stone down takes time standing still, so wait just outside the circle while a
