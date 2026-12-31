@@ -378,4 +378,20 @@ details summary { color: var(--muted); }
   .pick .badges { margin-top: 2px; } .badge small { font-size: 9px; }
   .hero .tag { display: none; }
 }
+/* narrow phones: nothing may be wider than the screen */
+.start-wrap, .start-grid, .pick, .setup, .setup-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pick { grid-template-columns: 138px minmax(0, 1fr); width: 100%; }
+.pick-name, #btnCharAll, .pick .name-field { min-width: 0; max-width: 100%; }
+.pick .name-field input { width: 100%; box-sizing: border-box; }
+.pick .badges { min-width: 0; max-width: 100%; overflow: visible; flex-wrap: nowrap; }
+.badge { flex: 1 1 0; min-width: 0; padding: 5px 2px; }
+.badge small { white-space: nowrap; }
+@media (max-width: 380px) {
+  .pick { grid-template-columns: 112px minmax(0, 1fr); column-gap: 8px; padding: 10px; }
+  .pick-stage { width: 112px; } .hero-char { width: 100px; height: 134px; } .hero-char .glow { width: 100px; }
+  .pick-name b { font-size: 19px; } .pick-name span { font-size: 13px; }
+  .badge b { font-size: 14px; } .badge small { font-size: 9px; }
+  .setup-row { font-size: 12px; } .setup-row .seg button { padding: 6px 8px; font-size: 12px; }
+  .logo { font-size: 40px; }
+}
 @media (prefers-reduced-motion: reduce) { .start-wrap, .hero-char img.swap, .sheet-card { animation: none; } }

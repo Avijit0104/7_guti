@@ -15,7 +15,7 @@ import { CHARACTER_NAMES, CAST } from './cast.js';
 import { loadKidPeople as loadPeople } from './kidperson.js';
 import { characterPortraits } from './portraits.js';
 import { Minimap } from './minimap.js';
-import { solveThrow, targets, snapTo, autoTarget, MAX_RANGE, pulseAt, strengthOf, STACK_Y, leadTarget } from './aim.js';
+import { solveThrow, targets, MAX_RANGE, pulseAt, strengthOf } from './aim.js';
 
 const $ = (id) => document.getElementById(id);
 const input = new Input();
@@ -562,24 +562,31 @@ function controlLocal(dt) {
       if (inp.throwHeld) holdT += dt;
       const list = targets(snap, myId, view.disp);
       let pt;
-      if (inp.pull >= 0 && !inp.dragged) pt = autoTarget(me, snap, list, row[P.TEAM] !== snap.at);
+      // Free aim: the point goes exactly where you steer it and never jumps onto the stack or a player.
+      // The guide line (view.js) still shows in colour what the ball is heading for. A tap with no drag throws
+      // at the stack on your knock turn, and otherwise straight ahead where you face.
+      const free = (x, z) => ({ x, y: 0.5, z, kind: null });
+      if (inp.pull >= 0 && !inp.dragged) {
+        const st = ph === 'throw' && list.find((q) => q.kind === 'stack');
+        pt = st ? free(st.x, st.z) : free(me.x - Math.sin(me.yaw) * 12, me.z - Math.cos(me.yaw) * 12);
+      }
       else if (inp.pull >= 0) {
         // the drag, turned to the ground the way the camera looks: up the screen is away from you
         const f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion); f.y = 0; f.normalize();
         const L = Math.hypot(inp.pullX, inp.pullY), r = Math.max(110, innerHeight * 0.3), k = Math.min(1, L / r);
         const ux = inp.pullX / (L || 1), uy = -inp.pullY / (L || 1);
         const dx = f.x * uy - f.z * ux, dz = f.z * uy + f.x * ux, dist = 3 + (MAX_RANGE - 3) * k;
-        pt = snapTo({ x: me.x + dx * dist, z: me.z + dz * dist }, list);
+        pt = free(me.x + dx * dist, me.z + dz * dist);
       } else {
         // the crosshair's ray from the camera down to the ground, no further than the throw can reach
         const o = view.camera.position, f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion);
         let t = f.y < -0.02 ? (0.3 - o.y) / f.y : 1e9, gx = o.x + f.x * t, gz = o.z + f.z * t;
         const ddx = gx - me.x, ddz = gz - me.z, dd = Math.hypot(ddx, ddz);
         if (!(dd <= MAX_RANGE)) { const h = Math.hypot(f.x, f.z) || 1; gx = me.x + f.x / h * MAX_RANGE; gz = me.z + f.z / h * MAX_RANGE; }
-        pt = snapTo({ x: gx, z: gz }, list);
+        pt = free(gx, gz);
       }
       // steady the point: it glides to a new spot instead of jumping, so the guide line never jitters
-      if (aimPtS && aimPtS.kind === pt.kind && aimPtS.id === pt.id) {
+      if (aimPtS) {
         const k = Math.min(1, dt * 16);
         pt = { ...pt, x: aimPtS.x + (pt.x - aimPtS.x) * k, z: aimPtS.z + (pt.z - aimPtS.z) * k };
       }
@@ -589,8 +596,6 @@ function controlLocal(dt) {
       // stones flying. A hard throw at the stack aims a little lower, where it knocks the most stones.
       aimPulse = inp.throwHeld ? pulseAt(holdT) : 0;
       const st = strengthOf(aimPulse);
-      if (pt.kind === 'stack') pt = { ...pt, y: STACK_Y * (1 - 0.45 * st) };
-      else if (pt.kind === 'enemy' || pt.kind === 'mate') { pt = leadTarget(me, pt, st); aimPt = pt; }
       const sol = solveThrow(me, pt, st);
       aimStrength = st;
       aimSol = sol;
