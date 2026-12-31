@@ -48,6 +48,15 @@ export const CAST = [
   { name: 'Guddu', bn: 'গুড্ডু', base: 'boy', body: 'Body', skin: 0xe2ad89, brows: 0x3a271d, h: 1.36,
     hairdo: { cap: 'crop', part: 1, color: HAIR },
     pieces: { Tee: [0xe0812a, 0xf8e6c8, 'check', 10, 'buttons'], Collar: [0xe0812a, 0xf8e6c8, 'check', 10], Trousers: [0x4a3b30, 0, 'plain'], Sneakers: [0x4a3426, 0xd8c7b0, 'plain'] } },
+  // Sat Guti's own kids (tools/mh/ADDING_KIDS.md says how to add more)
+  // Koli: a chin-length bob, a sky-blue kurti with little white flowers, navy leggings
+  { name: 'Koli', bn: 'কলি', base: 'girl', body: 'BodySkirt', skin: 0xe4b08c, brows: 0x3a271d, h: 1.34,
+    hairdo: { cap: 'girl', bob: true, noStrands: true, color: HAIR },
+    pieces: { Tee: [0x3a9ad9, 0, 'plain'], Kameez: [0x3a9ad9, 0xfbfbf6, 'floral', 15, 'hem'], Trousers: [0x26365f, 0, 'plain'], Sneakers: [0xffffff, 0x3a9ad9, 'plain'] } },
+  // Priyanka: a high ponytail with a red bow, a cream cardigan over a red frock with white dots
+  { name: 'Priyanka', bn: 'প্রিয়াঙ্কা', base: 'girl', body: 'BodySkirt', skin: 0xefc4a4, brows: 0x3a271d, h: 1.39,
+    hairdo: { cap: 'girl', pony: true, ribbon: 0xd8283a, color: HAIR },
+    pieces: { Tee: [0xf1e4c8, 0xfdfdfd, 'jacket'], Sleeves: [0xf1e4c8, 0, 'plain'], Collar: [0xf1e4c8, 0, 'plain'], Frock: [0xd8283a, 0xffffff, 'dots', 14, 'hem'], Sneakers: [0xffffff, 0xd8283a, 'plain'] } },
 ];
 
 export const BOT_NAMES = CAST.map((c) => c.name);
