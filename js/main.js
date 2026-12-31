@@ -118,6 +118,8 @@ let wasMatchEnd = false;
 const me = { x: 0, y: 0, z: 9, vy: 0, yaw: 0, pitch: -0.12, mv: 0, tp: -1 };
 const aimVel = [0, 0, 0], aimV = new THREE.Vector3();
 let aimSol = null, aimPt = null, aimPtS = null, aimSteady = 0, aimCancel = false;
+let aimBase = null, aimAngS = 0, aimDistS = null; // the drag aim: the facing it started from, and its smoothed turn and reach
+const AIM_ARC = 75 * Math.PI / 180; // how far either side of straight ahead a throw can go
 const gaussish = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15; // about a normal spread, never wild
 const events = [];
 
@@ -150,7 +152,7 @@ function handleEvent(e) {
   else if (e.k === 'roundEnd' && e.w >= 0 && e.w === teamOf(myId)) buzz([40, 60, 40, 60, 80]);
   switch (e.k) {
     case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>Teams take turns throwing, ${tname(e.at)} first</small>`); break;
-    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Tap THROW, or hold it and let go as the ring closes for a harder hit</small>' : 'Your throw!<small>Hold the mouse, point at the stack, let go as the ring closes</small>', 3); else { hud.banner(`${tname(e.t)}'s throw<small>${tag(e.id)} steps up${e.t === teamOf(myId) ? ', your team' : ''}</small>`, 1.6); hud.feed(`${tag(e.id)} steps up to throw`); } break;
+    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Hold THROW and slide: sideways to turn, up to go further. Let go as the ring closes</small>' : 'Your throw!<small>Hold the mouse, point at the stack, let go as the ring closes</small>', 3); else { hud.banner(`${tname(e.t)}'s throw<small>${tag(e.id)} steps up${e.t === teamOf(myId) ? ', your team' : ''}</small>`, 1.6); hud.feed(`${tag(e.id)} steps up to throw`); } break;
     case 'throw': sfx.throw(); break;
     case 'bounce': sfx.bounce(e.v); break;
     case 'miss': sfx.miss(); hud.feed(`${tag(e.id)} missed the stack`); break;
@@ -579,24 +581,43 @@ function controlLocal(dt) {
         pt = st ? free(st.x, st.z) : free(me.x - Math.sin(me.yaw) * 12, me.z - Math.cos(me.yaw) * 12);
       }
       else if (inp.pull >= 0) {
-        // the drag, turned to the ground the way the camera looks: up the screen is away from you
-        const f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion); f.y = 0; f.normalize();
-        const L = Math.hypot(inp.pullX, inp.pullY), r = Math.max(150, innerHeight * 0.42), k = Math.min(1, L / r);
-        const ux = inp.pullX / (L || 1), uy = -inp.pullY / (L || 1);
-        const dx = f.x * uy - f.z * ux, dz = f.z * uy + f.x * ux, dist = 3 + (MAX_RANGE - 3) * k;
-        pt = free(me.x + dx * dist, me.z + dz * dist);
+        // The drag, like a golf or pool game: sideways turns the throw left or right (never behind you, at most
+        // AIM_ARC either side of where you faced when you started), up the screen sends it further. Both are
+        // smoothed so the line glides, and small moves near the middle give fine control.
+        if (aimBase === null) {
+          const f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion);
+          aimBase = Math.atan2(-f.x, -f.z); aimAngS = 0; aimDistS = null;
+        }
+        const rx = Math.max(130, innerWidth * 0.32), ry = Math.max(150, innerHeight * 0.42);
+        const ux = Math.max(-1, Math.min(1, inp.pullX / rx)), uy = Math.max(0, Math.min(1, -inp.pullY / ry));
+        const ang = Math.sign(ux) * Math.pow(Math.abs(ux), 1.35) * AIM_ARC;
+        const dist = 3 + (MAX_RANGE - 3) * Math.pow(uy, 1.2);
+        const kk = 1 - Math.exp(-dt * 14);
+        if (aimDistS === null) aimDistS = dist;
+        aimAngS += (ang - aimAngS) * kk; aimDistS += (dist - aimDistS) * kk;
+        const yaw = aimBase - aimAngS;
+        pt = free(me.x - Math.sin(yaw) * aimDistS, me.z - Math.cos(yaw) * aimDistS);
+        // the kid turns to face where the ball will go
+        let dy = yaw - me.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        me.yaw += dy * Math.min(1, dt * 9);
       } else {
         // the crosshair's ray from the camera down to the ground, no further than the throw can reach
         const o = view.camera.position, f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion);
         let t = f.y < -0.02 ? (0.3 - o.y) / f.y : 1e9, gx = o.x + f.x * t, gz = o.z + f.z * t;
-        const ddx = gx - me.x, ddz = gz - me.z, dd = Math.hypot(ddx, ddz);
-        if (!(dd <= MAX_RANGE)) { const h = Math.hypot(f.x, f.z) || 1; gx = me.x + f.x / h * MAX_RANGE; gz = me.z + f.z / h * MAX_RANGE; }
+        let ddx = gx - me.x, ddz = gz - me.z, dd = Math.hypot(ddx, ddz);
+        if (!(dd <= MAX_RANGE)) { const h = Math.hypot(f.x, f.z) || 1; gx = me.x + f.x / h * MAX_RANGE; gz = me.z + f.z / h * MAX_RANGE; ddx = gx - me.x; ddz = gz - me.z; dd = Math.hypot(ddx, ddz); }
+        // never behind the kid: keep it inside the arc in front of where they face
+        let rel = Math.atan2(-ddx, -ddz) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+        if (Math.abs(rel) > AIM_ARC || dd < 2) {
+          const yaw = me.yaw + Math.max(-AIM_ARC, Math.min(AIM_ARC, rel)), r = Math.max(3, Math.min(MAX_RANGE, dd));
+          gx = me.x - Math.sin(yaw) * r; gz = me.z - Math.cos(yaw) * r;
+        }
         pt = free(gx, gz);
-      }
-      // steady the point: it glides to a new spot instead of jumping, so the guide line never jitters
-      if (aimPtS) {
-        const k = Math.min(1, dt * 16);
-        pt = { ...pt, x: aimPtS.x + (pt.x - aimPtS.x) * k, z: aimPtS.z + (pt.z - aimPtS.z) * k };
+        // steady the point: it glides to a new spot instead of jumping, so the guide line never jitters
+        if (aimPtS) {
+          const k = 1 - Math.exp(-dt * 14);
+          pt = { ...pt, x: aimPtS.x + (pt.x - aimPtS.x) * k, z: aimPtS.z + (pt.z - aimPtS.z) * k };
+        }
       }
       aimPtS = pt;
       aimPt = pt; aimCancel = !!inp.inDead;
@@ -618,9 +639,9 @@ function controlLocal(dt) {
         doAction({ k: 'throw', d: nd, p: Math.max(0, Math.min(1, aimSol.p * (1 + gaussish() * sp * 0.3))) });
         if (aimStrength >= 1) hud.flash('Perfect!', 'perfect'); else if (aimStrength > 0.45) hud.flash('Strong', 'strong');
       } else if (inp.cancel) hud.feed('Throw cancelled');
-      charging = false; aimSol = null; aimPt = null; aimPtS = null; aimPulse = 0;
+      charging = false; aimSol = null; aimPt = null; aimPtS = null; aimPulse = 0; aimBase = null;
     }
-  } else { charging = false; aimSol = null; aimPt = null; aimPtS = null; aimPulse = 0; }
+  } else { charging = false; aimSol = null; aimPt = null; aimPtS = null; aimPulse = 0; aimBase = null; }
   if (inp.act && alive) doAction({ k: 'act' });
   if (inp.call && alive) doAction({ k: 'call' });
   if (inp.emote && alive) doAction({ k: 'emote' });

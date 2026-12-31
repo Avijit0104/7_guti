@@ -193,7 +193,16 @@ export class View {
     this._c = new THREE.Color(); this._tc = new THREE.Color();
     // a short streak behind the ball in flight, in the colour of the kid who threw it, so everyone sees whose ball it is
     this.trailN = 22;
-    this.trail = ribbon(this.trailN, 0xffffff, 0.8, 17);
+    this.trail = ribbon(this.trailN, 0xffffff, 0.9, 17);
+    // a soft glow round the ball while it flies, so it reads against the ground and the trees
+    {
+      const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+      const g2 = gc.getContext('2d'), gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+      this.ballHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 }));
+      this.ballHalo.scale.setScalar(0.75); this.ballHalo.visible = false; this.ballHalo.renderOrder = 18; scene.add(this.ballHalo);
+    }
     this.trail.material.depthTest = true;
     this.trailPts = [];
     this._trailCol = new THREE.Color();
@@ -599,12 +608,16 @@ export class View {
         const tx = T[j1 * 3] - T[j0 * 3], ty = T[j1 * 3 + 1] - T[j0 * 3 + 1], tz = T[j1 * 3 + 2] - T[j0 * 3 + 2];
         const cx = cp.x - px, cy = cp.y - py, cz = cp.z - pz;
         const sx = ty * cz - tz * cy, sy = tz * cx - tx * cz, sz = tx * cy - ty * cx;
-        const L = Math.hypot(sx, sy, sz) || 1, w = C.BALL_R * 1.5 * (1 - j / this.trailN) / L;
+        const L = Math.hypot(sx, sy, sz) || 1, w = C.BALL_R * 2.6 * Math.pow(1 - j / this.trailN, 0.8) / L;
         arr.set([px + sx * w, py + sy * w, pz + sz * w, px - sx * w, py - sy * w, pz - sz * w], i * 6);
       }
       this.trail.geometry.attributes.position.needsUpdate = true;
     }
     this.trail.visible = tn > 1;
+    // in flight the ball is drawn full size with a glow in the thrower's colour
+    this.ball.scale.setScalar(flying ? 1.15 : 0.8);
+    this.ballHalo.visible = flying;
+    if (flying) { this.ballHalo.position.copy(this.ball.position); this.ballHalo.material.color.copy(this._trailCol).lerp(this._white || (this._white = new THREE.Color(1, 1, 1)), 0.35); }
 
     // ---- particles
     const pp = this.pPos, pv = this.pVel;
