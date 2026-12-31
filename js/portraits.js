@@ -2,7 +2,7 @@
 // renderer and kept as an image. No image files are needed.
 import * as THREE from '../vendor/three.module.min.js';
 import { Kid } from './kid.js';
-import { Person, peopleReady } from './person.js';
+import { KidPerson as Person, kidPeopleReady as peopleReady } from './kidperson.js';
 import { CAST } from './cast.js';
 
 export function characterPortraits(renderer, w = 168, h = 224) {
@@ -33,8 +33,8 @@ export function characterPortraits(renderer, w = 168, h = 224) {
     for (let f = 0; f < 3; f++) kid.update(1 / 60, { mv: 0, air: false, carry: false, ball: false, alive: true, thr: 0, pitch: 0 });
     scene.add(kid.group);
     const top = real ? CAST[i].h : 1.4 * kid.scale;
-    cam.position.set(0, top * 0.6, 4.6);
-    cam.lookAt(0, top * 0.5, 0);
+    cam.position.set(0, top * (real ? 0.72 : 0.6), real ? 3.2 : 4.6);
+    cam.lookAt(0, top * (real ? 0.62 : 0.5), 0);
     renderer.setRenderTarget(rt);
     renderer.clear();
     renderer.render(scene, cam);

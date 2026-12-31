@@ -167,6 +167,13 @@ export class Hud {
     });
     this._set('cam', st.fpp, (v) => { e.bCam.textContent = v ? 'FPP' : 'TPP'; });
     this._set('chg', st.charging, (v) => e.charge.classList.toggle('on', v));
-    if (st.charging) e.fill.style.width = Math.round(st.charge * 100) + '%';
+    if (st.charging) {
+      const pc = Math.round(st.charge * 100);
+      e.fill.style.setProperty('--p', pc + '%');
+      e.charge.classList.toggle('shaky', st.charge > 0.9);
+      if (!e.aimTip) e.aimTip = document.getElementById('aimTip');
+      const tip = st.aimHit === 'stack' ? 'On the stack!' : st.aimHit === 'enemy' ? 'On target!' : st.aimHit === 'mate' ? 'Pass' : st.charge < 0.04 ? (st.touch ? 'Slide up for power' : '') : '';
+      this._set('aimTip', tip, (v) => { e.aimTip.textContent = v; e.aimTip.className = v ? 'on ' + (st.aimHit || '') : ''; });
+    } else this._set('aimTip', '', () => { if (e.aimTip) { e.aimTip.textContent = ''; e.aimTip.className = ''; } });
   }
 }

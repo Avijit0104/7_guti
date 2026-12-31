@@ -45,7 +45,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 ### Desktop (Keyboard & Mouse)
 - **WASD / Arrow Keys**: Move
 - **Mouse**: Look around (click canvas to lock pointer)
-- **Hold Left Click or F**: Charge throw power, release to throw
+- **Hold Left Click or F**: Power fills up (full in about a second), release to throw; right-click or Esc cancels
 - **E**: Grab stone / Pick up ball / Place stone at stack
 - **Space**: Jump
 - **V**: Toggle First-Person (FPP) and Third-Person (TPP) view
@@ -56,7 +56,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 ### Mobile & Touch
 - **Left Screen / Joystick**: Move
 - **Right Screen**: Drag to aim / look around
-- **THROW Button**: Hold to charge power, release to throw
+- **THROW Button**: Press and slide your thumb up for power (further up = harder), sideways to aim, let go to throw; slide back down onto the button to cancel
 - **GRAB Button**: Pick up stones / ball or rebuild stack
 - **JUMP Button**: Jump
 - **TPP / FPP Button**: Toggle camera perspective

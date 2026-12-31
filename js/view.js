@@ -5,10 +5,23 @@ import { C, STONES, TEAMS, handPos, stackY, placeTime } from './config.js';
 import { Human } from './character.js';
 import { RigHuman, riggedReady } from './rigged.js';
 import { Kid } from './kid.js';
-import { Person, peopleReady } from './person.js';
+import { KidPerson as Person, kidPeopleReady as peopleReady } from './kidperson.js';
 import { CAST } from './cast.js';
 
 // Which characters to draw: the village kids (default), ?chars=kaykit for the KayKit models, ?chars=simple for the first figures.
+function ballTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#e9f76a'); gr.addColorStop(0.5, '#d7ec45'); gr.addColorStop(1, '#c4dc35');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.08})`; g.fillRect(Math.random() * 256, Math.random() * 128, 1.5, 1.5); }
+  g.strokeStyle = '#fbfff0'; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath();
+  for (let x = 0; x <= 256; x += 2) { const y = 64 + Math.sin((x / 256) * Math.PI * 4) * 30; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
 const CHARS = new URLSearchParams(location.search).get('chars') || 'kids';
 
 function callMarker() {
@@ -36,8 +49,19 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
+function stoneTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, 256, 256);
+  let s = 77; const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  for (let i = 0; i < 40; i++) { const x = r() * 256, y = r() * 256, rad = 20 + r() * 60, gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, r() < 0.5 ? 'rgba(120,110,100,0.18)' : 'rgba(255,250,240,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+  for (let i = 0; i < 5000; i++) { const v = r(); g.fillStyle = v < 0.5 ? 'rgba(70,64,58,0.35)' : v < 0.8 ? 'rgba(255,255,255,0.35)' : 'rgba(150,120,90,0.35)'; g.fillRect(r() * 256, r() * 256, 1 + r() * 1.5, 1 + r() * 1.5); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 function rockGeometry(hw, hh, seed) {
-  const g = new THREE.IcosahedronGeometry(1, 2);
+  const g = new THREE.IcosahedronGeometry(1, 3);
   const p = g.attributes.position;
   let s = seed * 9301 + 49297;
   const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
@@ -66,15 +90,18 @@ export class View {
     this._v = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion();
 
     // ball
-    this.ballMat = new THREE.MeshStandardMaterial({ color: 0xd9f04a, roughness: 0.75, emissive: 0xff3b1f, emissiveIntensity: 0 });
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(C.BALL_R, 16, 12), this.ballMat);
+    // a rubber play ball: yellow-green felt with a white seam
+    this.ballMat = new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.82, emissive: 0xff3b1f, emissiveIntensity: 0 });
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(C.BALL_R, 24, 16), this.ballMat);
     this.ball.castShadow = true;
     scene.add(this.ball);
 
     // stones
-    const tones = [0x8c8a84, 0x9a8f80, 0x7d7f84, 0xa39a8c, 0x86807a, 0x9c9690, 0x777a7c];
+    // river stones, each a slightly different shade, with a speckled surface
+    const tones = [0xb7ab9b, 0xc4b6a2, 0xa9a8a4, 0xcbbfae, 0xb3a596, 0xc8c1b6, 0xa49d94];
+    const stoneTex = stoneTexture();
     this.stones = STONES.map((s, i) => {
-      const m = new THREE.Mesh(rockGeometry(s.hw, s.hh, i + 3), new THREE.MeshStandardMaterial({ color: tones[i], roughness: 0.95, flatShading: true }));
+      const m = new THREE.Mesh(rockGeometry(s.hw, s.hh, i + 3), new THREE.MeshStandardMaterial({ color: tones[i], map: stoneTex, roughness: 0.78 }));
       m.castShadow = m.receiveShadow = true;
       scene.add(m);
       return m;
@@ -102,14 +129,27 @@ export class View {
     this.turnRing.rotation.x = -Math.PI / 2;
     scene.add(this.turnRing);
 
-    // aim arc
-    this.arcN = 7; // only the first part of the flight is shown: the rest is the thrower's judgement
-    this.arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), this.arcN);
-    this.arc.frustumCulled = false; this.arc.visible = false;
+    // aim arc: the whole flight, dot by dot, to where the ball first meets something (the stack, a player, the
+    // ground). The ring at the end turns green over the stack, red over a player you can hit, blue for a pass.
+    this.arcN = 44;
+    this.arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }), this.arcN);
+    this.arc.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.arcN * 3), 3);
+    this.arc.frustumCulled = false; this.arc.visible = false; this.arc.renderOrder = 3;
     scene.add(this.arc);
-    this.land = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.32, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
-    this.land.rotation.x = -Math.PI / 2; this.land.visible = false;
+    this.land = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    this.land.rotation.x = -Math.PI / 2; this.land.visible = false; this.land.renderOrder = 3;
     scene.add(this.land);
+    this.lockRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    this.lockRing.rotation.x = -Math.PI / 2; this.lockRing.visible = false; this.lockRing.renderOrder = 3;
+    scene.add(this.lockRing);
+    this.aimHit = null; // what the aim arc meets: 'stack', 'enemy', 'mate' or null
+    this._c = new THREE.Color();
+    // a short fading trail behind the ball in flight
+    this.trailN = 14;
+    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(C.BALL_R * 0.8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.35, depthWrite: false }), this.trailN);
+    this.trail.frustumCulled = false; this.trail.visible = false;
+    scene.add(this.trail);
+    this.trailPts = [];
     this._m = new THREE.Matrix4();
 
     // a soft round dot, so dust and sparks are not drawn as flat squares
@@ -304,6 +344,9 @@ export class View {
       this.ball.rotation.x += dt * 9; this.ball.rotation.z += dt * 5;
     }
     this.ballMat.emissiveIntensity = B.b[4] ? 0.55 + Math.sin(ctx.time * 20) * 0.25 : 0;
+    if (!this._bp) { this._bp = this.ball.position.clone(); this._ballSpeed = 0; }
+    this._ballSpeed = dt > 0 ? this._ballSpeed + (this.ball.position.distanceTo(this._bp) / dt - this._ballSpeed) * Math.min(1, dt * 20) : this._ballSpeed;
+    this._bp.copy(this.ball.position);
 
     const meRowEarly = B.p.find((r) => r[P.ID] === ctx.myId);
     // ---- place timer (interpolated so the ring fills smoothly between snapshots)
@@ -369,18 +412,63 @@ export class View {
     if (th) { this.turnRing.position.set(th.x, 0.05, th.z); this.turnRing.scale.setScalar(1 + Math.sin(ctx.time * 5) * 0.08); }
 
     // ---- aim arc
-    this.arc.visible = this.land.visible = false;
+    this.arc.visible = this.land.visible = this.lockRing.visible = false;
+    this.aimHit = null;
     if (ctx.aiming && ctx.me) {
-      const hp = handPos(ctx.me), v = ctx.aimVel, step = 1 / 30, dampK = Math.pow(1 - C.BALL_DAMP, step);
-      let x = hp[0], y = hp[1], z = hp[2], vx = v[0], vy = v[1], vz = v[2], n = 0;
-      for (let i = 0; i < 90 && n < this.arcN; i++) {
+      const hp = handPos(ctx.me), v = ctx.aimVel, step = 1 / 60, dampK = Math.pow(1 - C.BALL_DAMP, step);
+      const myRow = B.p.find((r) => r[P.ID] === ctx.myId), myTeam = myRow ? myRow[P.TEAM] : -1;
+      const stackTop = STONES.reduce((a, s) => a + s.hh * 2, 0), stackR = STONES[0].hw + C.BALL_R;
+      const people = [];
+      for (const r of B.p) {
+        if (r[P.ID] === ctx.myId || !(r[P.FLAGS] & 1) || (r[P.FLAGS] & 8)) continue;
+        const d = this.disp.get(r[P.ID]);
+        if (d) people.push({ x: d.x, y: d.y, z: d.z, mate: r[P.TEAM] === myTeam });
+      }
+      let x = hp[0], y = hp[1], z = hp[2], vx = v[0], vy = v[1], vz = v[2], n = 0, hit = null, hx = x, hz = z;
+      const pts = [];
+      for (let i = 0; i < 240; i++) {
         vy -= C.GRAV * step; vx *= dampK; vy *= dampK; vz *= dampK;
         x += vx * step; y += vy * step; z += vz * step;
-        if (y < C.BALL_R) break;
-        if (i % 2 === 1) { this._m.makeTranslation(x, y, z); this.arc.setMatrixAt(n++, this._m); }
+        if (i % 3 === 2) pts.push(x, y, z);
+        if (B.ph === 'throw' && Math.hypot(x, z) < stackR && y < stackTop + C.BALL_R) { hit = 'stack'; hx = x; hz = z; break; }
+        let ph = null;
+        for (const q of people) if (Math.hypot(x - q.x, z - q.z) < 0.38 && y > q.y && y < q.y + C.PLAYER_H) { ph = q; break; }
+        if (ph) { hit = ph.mate ? 'mate' : 'enemy'; hx = ph.x; hz = ph.z; break; }
+        if (y < C.BALL_R) { hx = x; hz = z; break; }
       }
-      this.arc.count = n; this.arc.instanceMatrix.needsUpdate = true; this.arc.visible = n > 0;
+      const N = Math.min(this.arcN, pts.length / 3);
+      const col = hit === 'stack' ? 0x6dff7a : hit === 'enemy' ? 0xff5a4d : hit === 'mate' ? 0x7fd0ff : 0xffffff;
+      for (let i = 0; i < N; i++) {
+        const k = i / Math.max(1, N - 1), sc = 1.15 - 0.45 * k;
+        this._m.makeScale(sc, sc, sc).setPosition(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+        this.arc.setMatrixAt(i, this._m);
+        this._c.setHex(0xffffff).lerp(this._c.clone().setHex(col), 0.25 + 0.75 * k).multiplyScalar(1 - 0.45 * k);
+        this.arc.setColorAt(i, this._c);
+      }
+      this.arc.count = N; this.arc.instanceMatrix.needsUpdate = true; this.arc.instanceColor.needsUpdate = true; this.arc.visible = N > 0;
+      this.land.visible = true;
+      this.land.position.set(hx, 0.04, hz);
+      this.land.material.color.setHex(col);
+      this.land.scale.setScalar(hit ? 1.4 + Math.sin(ctx.time * 10) * 0.12 : 1);
+      if (hit) {
+        this.lockRing.visible = true;
+        this.lockRing.material.color.setHex(col);
+        if (hit === 'stack') this.lockRing.position.set(0, 0.05, 0); else this.lockRing.position.set(hx, 0.05, hz);
+        this.lockRing.scale.setScalar(1 + Math.sin(ctx.time * 8) * 0.08);
+      }
+      this.aimHit = hit;
     }
+    // ---- ball trail
+    const flying = this.ball.visible && B.b[3] < 0 && (B.fl || B.ph === 'scramble') && this._ballSpeed > 6;
+    if (flying) { this.trailPts.unshift(this.ball.position.x, this.ball.position.y, this.ball.position.z); this.trailPts.length = Math.min(this.trailPts.length, this.trailN * 3); }
+    else this.trailPts.length = 0;
+    const tn = this.trailPts.length / 3;
+    for (let i = 0; i < tn; i++) {
+      const sc = 1 - i / this.trailN;
+      this._m.makeScale(sc, sc, sc).setPosition(this.trailPts[i * 3], this.trailPts[i * 3 + 1], this.trailPts[i * 3 + 2]);
+      this.trail.setMatrixAt(i, this._m);
+    }
+    this.trail.count = tn; this.trail.instanceMatrix.needsUpdate = true; this.trail.visible = tn > 1;
 
     // ---- particles
     const pp = this.pPos, pv = this.pVel;

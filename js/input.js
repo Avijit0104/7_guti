@@ -40,7 +40,7 @@ export class Input {
     this.lookZone.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && !this.isTouch) {
         if (document.pointerLockElement !== this.lookZone) { try { const p = this.lookZone.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) { /* no pointer lock */ } }
-        else if (e.button === 0) this.throwHeld = true;
+        else if (e.button === 0) { this.throwHeld = true; this.pull = -1; this.cancelThrow = false; }
       }
       if (this.look.id !== null) return;
       this.look.id = e.pointerId; this.look.x = e.clientX; this.look.y = e.clientY;
@@ -56,6 +56,8 @@ export class Input {
       this.lookX -= (e.clientX - this.look.x) * k; this.lookY -= (e.clientY - this.look.y) * k;
       this.look.x = e.clientX; this.look.y = e.clientY;
     });
+    // a right click while the left button is held cancels the throw (a second button gives no pointerdown)
+    this.lookZone.addEventListener('mousedown', (e) => { if (e.button === 2 && this.throwHeld) { this.throwHeld = false; this.cancelThrow = true; this._edges.release = true; } });
     const lookEnd = (e) => {
       if (e.pointerType === 'mouse' && e.button === 0 && this.throwHeld && document.pointerLockElement === this.lookZone) { this.throwHeld = false; this._edges.release = true; }
       if (e.pointerId === this.look.id) this.look.id = null;
@@ -67,17 +69,32 @@ export class Input {
     const tap = (id, edge) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); this._edges[edge] = true; });
     tap('btnJump', 'jump'); tap('btnAct', 'act'); tap('btnCam', 'cam'); tap('btnCall', 'call'); tap('btnEmote', 'emote');
     const bt = $('btnThrow');
-    // holding THROW also aims: drag the same thumb to look around while charging
-    let bx = 0, by = 0;
-    bt.addEventListener('pointerdown', (e) => { e.preventDefault(); this.throwHeld = true; bx = e.clientX; by = e.clientY; bt.setPointerCapture(e.pointerId); });
-    bt.addEventListener('pointermove', (e) => {
-      if (!this.throwHeld) return;
-      this.lookX -= (e.clientX - bx) * 0.0045; this.lookY -= (e.clientY - by) * 0.0045;
-      bx = e.clientX; by = e.clientY;
+    // THROW: press it and slide your thumb up for power (further up = harder), sideways to turn the aim; let go to
+    // throw. Slide back down onto the button and let go to cancel. this.pull is the power from the pull (0..1), or -1
+    // when the throw is held with the mouse or the F key (then the power fills up over time).
+    this.pull = -1; this.pullX = 0; this.pullY = 0;
+    let bx = 0, by = 0, sx = 0, sy = 0;
+    bt.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.throwHeld = true; this.cancelThrow = false;
+      bx = sx = e.clientX; by = sy = e.clientY; this.pull = 0; this.pullX = this.pullY = 0;
+      bt.setPointerCapture(e.pointerId);
     });
-    const btEnd = () => { if (this.throwHeld) { this.throwHeld = false; this._edges.release = true; } };
+    bt.addEventListener('pointermove', (e) => {
+      if (!this.throwHeld || this.pull < 0) return;
+      this.lookX -= (e.clientX - bx) * 0.0034; // sideways: turn the aim, a little slower than the look pad
+      bx = e.clientX; by = e.clientY;
+      const r = Math.max(90, innerHeight * 0.22); // sliding up about a fifth of the screen is full power
+      this.pullX = e.clientX - sx; this.pullY = e.clientY - sy;
+      this.pull = Math.max(0, Math.min(1, -this.pullY / r));
+    });
+    const btEnd = () => {
+      if (!this.throwHeld) return;
+      this.throwHeld = false;
+      if (this.pull >= 0 && this.pull < 0.06) this.cancelThrow = true; // let go without pulling: no throw
+      this._edges.release = true;
+    };
     bt.addEventListener('pointerup', btEnd);
-    bt.addEventListener('pointercancel', btEnd);
+    bt.addEventListener('pointercancel', () => { if (this.throwHeld) { this.throwHeld = false; this.cancelThrow = true; this._edges.release = true; } });
 
     // keyboard
     addEventListener('keydown', (e) => {
@@ -89,7 +106,8 @@ export class Input {
       if (e.code === 'KeyV') this._edges.cam = true;
       if (e.code === 'KeyQ') this._edges.call = true;
       if (e.code === 'KeyT') this._edges.emote = true;
-      if (e.code === 'KeyF') this.throwHeld = true;
+      if (e.code === 'KeyF') { this.throwHeld = true; this.pull = -1; this.cancelThrow = false; }
+      if (e.code === 'Escape' && this.throwHeld) { this.throwHeld = false; this.cancelThrow = true; this._edges.release = true; }
     });
     addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
@@ -119,7 +137,8 @@ export class Input {
     const dead = Math.hypot(x, y) < 0.12;
     this.move.x = dead ? 0 : Math.max(-1, Math.min(1, x));
     this.move.y = dead ? 0 : Math.max(-1, Math.min(1, y));
-    const out = { mx: this.move.x, my: this.move.y, lookX: this.lookX, lookY: this.lookY, throwHeld: this.throwHeld, ...this._edges };
+    const out = { mx: this.move.x, my: this.move.y, lookX: this.lookX, lookY: this.lookY, throwHeld: this.throwHeld, pull: this.pull, pullX: this.pullX, cancel: !!this.cancelThrow, ...this._edges };
+    if (this._edges.release) this.cancelThrow = false;
     this.lookX = this.lookY = 0;
     this._edges.jump = this._edges.act = this._edges.cam = this._edges.release = this._edges.call = this._edges.emote = false;
     return out;

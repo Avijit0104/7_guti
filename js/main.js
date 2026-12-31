@@ -11,7 +11,7 @@ import { sfx, unlockAudio, toggleMute } from './audio.js';
 import { loadRiggedModels } from './rigged.js';
 import { glowPulse } from './glow.js';
 import { CHARACTER_NAMES, CAST } from './cast.js';
-import { loadPeople } from './person.js';
+import { loadKidPeople as loadPeople } from './kidperson.js';
 import { characterPortraits } from './portraits.js';
 import { Minimap } from './minimap.js';
 
@@ -97,7 +97,7 @@ document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 let mode = 'menu';          // menu | solo | host | guest
 let sim = null, hostNet = null, guestNet = null;
 let myId = -1, snap = null, teamSize = 3;
-let fpp = false, charge = 0, chargeDir = 1, charging = false, netAcc = 0, sendAcc = 0, time = 0;
+let fpp = false, charge = 0, holdT = 0, charging = false, netAcc = 0, sendAcc = 0, time = 0;
 let wasMatchEnd = false;
 const me = { x: 0, y: 0, z: 9, vy: 0, yaw: 0, pitch: -0.12, mv: 0, tp: -1 };
 const aimVel = [0, 0, 0];
@@ -132,7 +132,7 @@ function handleEvent(e) {
   else if (e.k === 'roundEnd' && e.w >= 0 && e.w === teamOf(myId)) buzz([40, 60, 40, 60, 80]);
   switch (e.k) {
     case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>${tname(e.at)} attacks</small>`); break;
-    case 'turn': if (mine) hud.banner('Your throw!<small>Hold THROW, aim, release when the power is right</small>', 2.6); else hud.feed(`${tag(e.id)} steps up to throw`); break;
+    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Press THROW and slide up for power, sideways to aim. Let go to throw</small>' : 'Your throw!<small>Hold the mouse button for power, aim with the mouse, let go to throw</small>', 3); else hud.feed(`${tag(e.id)} steps up to throw`); break;
     case 'throw': sfx.throw(); break;
     case 'bounce': sfx.bounce(e.v); break;
     case 'miss': sfx.miss(); hud.feed(`${tag(e.id)} missed the stack`); break;
@@ -496,13 +496,22 @@ function controlLocal(dt) {
   });
 
   if (hasBall && alive) {
-    if (inp.throwHeld) { // the power bar swings up and down: let go at the strength you want
-      if (!charging) { charging = true; charge = 0; chargeDir = 1; }
-      charge += chargeDir * dt / C.CHARGE_TIME;
-      if (charge >= 1) { charge = 1; chargeDir = -1; } else if (charge <= 0.05) { charge = 0.05; chargeDir = 1; }
+    // Power: on a phone, how far the thumb slid up from THROW; with the mouse or F, it fills while held and
+    // stays full. Full power makes the aim shake a little, so a softer, steadier throw is often the better one.
+    if (inp.throwHeld) {
+      if (!charging) { charging = true; charge = 0; holdT = 0; }
+      holdT += dt;
+      if (inp.pull >= 0) charge += (inp.pull - charge) * Math.min(1, dt * 18);
+      else charge = 1 - Math.pow(1 - Math.min(1, holdT / 1.1), 1.6); // full in about a second
     }
-    if (inp.release && charging) { doAction({ k: 'throw', d: aimDir(me.yaw, me.pitch), p: charge }); charging = false; charge = 0; }
-    const d = aimDir(me.yaw, me.pitch), sp = C.THROW_MIN + (C.THROW_MAX - C.THROW_MIN) * charge;
+    const wob = charge > 0.9 ? (charge - 0.9) * 10 : 0;
+    const wy = me.yaw + wob * 0.03 * Math.sin(time * 9.3), wp = me.pitch + wob * 0.025 * Math.sin(time * 12.7 + 1);
+    if (inp.release && charging) {
+      if (!inp.cancel && charge >= 0.04) doAction({ k: 'throw', d: aimDir(wy, wp), p: Math.max(0.05, charge) });
+      else if (inp.cancel) hud.feed('Throw cancelled');
+      charging = false; charge = 0;
+    }
+    const d = aimDir(wy, wp), sp = C.THROW_MIN + (C.THROW_MAX - C.THROW_MIN) * charge;
     aimVel[0] = d[0] * sp; aimVel[1] = d[1] * sp; aimVel[2] = d[2] * sp;
   } else { charging = false; charge = 0; }
   if (inp.act && alive) doAction({ k: 'act' });
@@ -555,7 +564,7 @@ function frame(now) {
     if (mode !== 'menu') {
       if (wasMatchEnd && snap.ph !== 'matchEnd' && hud.screen === 'result') hud.show('game');
       wasMatchEnd = snap.ph === 'matchEnd';
-      hud.update(snap, myId, { fpp, charging, charge });
+      hud.update(snap, myId, { fpp, charging, charge, aimHit: view.aimHit, touch: input.isTouch });
     }
     const orbit = mode === 'menu' || inLobby;
     view.update(dt, { myId, me: mode === 'menu' ? null : me, fpp, aiming: charging, aimVel, time });
@@ -638,7 +647,7 @@ hud.show('menu');
 // The rigged characters load in the background; the game is playable with the built-in figures meanwhile.
 // The KayKit models are only downloaded when asked for with ?chars=kaykit (the village kids are built in code).
 if (new URLSearchParams(location.search).get('chars') === 'kaykit') loadRiggedModels().then((ok) => { if (ok) view.rebuildCharacters(); });
-// The human characters (about 4 MB) load in the background; the code-built figures stand in until then.
+// The nine kids (about 6 MB) load in the background; the code-built figures stand in until then.
 else if (!new URLSearchParams(location.search).get('chars')) loadPeople().then((ok) => {
   if (!ok) return;
   view.rebuildCharacters();

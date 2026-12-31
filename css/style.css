@@ -57,9 +57,20 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 #hitFlash.on { animation: hitflash .7s ease-out; }
 @keyframes hitflash { 0% { opacity: 1; } 100% { opacity: 0; } }
 #cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); pointer-events: none; }
-#charge { position: absolute; left: 50%; top: calc(50% + 120px); width: 150px; height: 9px; margin-left: -75px; border-radius: 5px; background: rgba(0,0,0,.45); overflow: hidden; pointer-events: none; opacity: 0; }
+#charge { position: absolute; left: 50%; top: calc(50% + 120px); width: 170px; height: 10px; margin-left: -85px; border-radius: 6px; background: rgba(0,0,0,.5); box-shadow: 0 0 0 1.5px rgba(255,255,255,.35); overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .12s; --p: 0%; }
 #charge.on { opacity: 1; }
-#chargeFill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffe066, #ff7a3d); }
+#chargeFill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: linear-gradient(90deg, #8af07a, #ffe066 60%, #ff7a3d); }
+#charge b { position: absolute; right: 0; top: 0; bottom: 0; width: 10%; background: repeating-linear-gradient(135deg, rgba(255,60,40,.55) 0 4px, rgba(255,60,40,.15) 4px 8px); }
+#charge.shaky { animation: shake .12s linear infinite; }
+@keyframes shake { 0% { transform: translateX(-1px); } 50% { transform: translateX(1px); } 100% { transform: translateX(-1px); } }
+/* on a phone the power meter stands upright just left of THROW, rising as the thumb slides up */
+.touch #charge { left: auto; top: auto; margin: 0; right: calc(max(22px, env(safe-area-inset-right)) + 92px); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 4px); width: 12px; height: 150px; }
+.touch #chargeFill { top: auto; right: 0; width: auto; height: var(--p); background: linear-gradient(0deg, #8af07a, #ffe066 60%, #ff7a3d); }
+.touch #charge b { left: 0; right: 0; bottom: auto; top: 0; width: auto; height: 10%; }
+#aimTip { position: absolute; left: 50%; top: calc(50% + 140px); transform: translateX(-50%); font-weight: 800; font-size: 14px; letter-spacing: .3px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; opacity: 0; transition: opacity .1s; white-space: nowrap; }
+.touch #aimTip { top: calc(50% + 60px); }
+#aimTip.on { opacity: 1; }
+#aimTip.stack { color: #8dff8a; } #aimTip.enemy { color: #ff8a7d; } #aimTip.mate { color: #9fdcff; }
 #keys { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; background: rgba(0,0,0,.4); padding: 4px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
 .touch #keys { display: none; }
 

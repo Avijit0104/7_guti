@@ -35,8 +35,9 @@
   <canvas id="minimap" class="hidden" aria-label="Map (tap to switch view)"></canvas>
   <div id="hitFlash"></div>
   <div id="perf" class="hidden"></div>
-  <div id="charge"><i id="chargeFill"></i></div>
-  <div id="keys">WASD move · mouse look (click game) · hold left-click or F to throw · E grab · Q call for ball · Space jump · V camera · M map · T emote</div>
+  <div id="charge"><i id="chargeFill"></i><b></b></div>
+  <div id="aimTip"></div>
+  <div id="keys">WASD move · mouse look (click game) · hold left-click or F to throw (right-click cancels) · E grab · Q call for ball · Space jump · V camera · M map · T emote</div>
 
   <button id="btnMenu" class="pill" aria-label="Leave game">Leave</button>
   <button id="btnCam" class="pill">TPP</button>
@@ -89,7 +90,7 @@
     <details>
       <summary>How to play</summary>
       <ul>
-        <li>Attackers take turns throwing the ball at the stack of 7 stones. The power bar swings: release at the strength you want.</li>
+        <li>Attackers take turns throwing the ball at the stack of 7 stones. On a phone, press THROW and slide your thumb up: the further up, the harder the throw; slide sideways to aim. The dotted line shows where the ball will go and turns green when it will hit the stack. Full power makes your aim shake a little.</li>
         <li>A soft hit knocks off only the top stones. A hard, low hit sends all 7 flying.</li>
         <li>Until the ball touches the stack, attackers stay behind the throw line and defenders behind their own line on the far side.</li>
         <li>When the stack breaks, attackers must rebuild it: biggest stone first.</li>

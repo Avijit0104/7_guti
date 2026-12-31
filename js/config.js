@@ -35,12 +35,11 @@ export const C = {
   // Breaking the stack: ball speed (m/s) at impact decides how many stones come off.
   BREAK_MIN_V: 6,        // at or below this only the top stone falls
   BREAK_MAX_V: 19,       // at or above this all seven fly
-  CHARGE_TIME: 0.75,     // seconds for the power bar to swing from empty to full (it swings back and forth)
   SNAP_HZ: 20,
 };
 
 // Number of selectable characters (js/kid.js has the list). Kept here so the game logic needs no 3D code.
-export const CHAR_COUNT = 11;
+export const CHAR_COUNT = 9; // the nine kids in js/kids/cast.js
 
 export const TEAMS = [
   { name: 'Red', color: 0xe2483d, css: '#ff5a4d' },
