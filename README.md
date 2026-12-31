@@ -135,6 +135,7 @@ Cloudflare's free allowance for TURN is 1,000 GB a month; a match uses only a fe
 
 ## 📜 Credits & License
 
+- The nine kids (Avijit, Titun, Vombol, Lullu, Bisu, Kanu, Munu, Suvo, Guddu) are the same kids as in Double Take. The kids' heads, hair, eyebrows, skin, tops, jackets, trousers and shoes come from the [MakeHuman](http://www.makehumancommunity.org/) project's official system assets, which are released under CC0 (no rights reserved); see `models/kids/MAKEHUMAN_LICENSE.txt`. Their bodies and moves are the Quaternius characters below.
 - Character models: built from [Quaternius Universal Base Characters](https://quaternius.itch.io/universal-base-characters) and animated with the [Quaternius Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (both CC0 - Public Domain); clothes, saree and jewellery made with Blender scripts in `tools/blender/`.
 - Older character option (`?chars=kaykit`): [KayKit Character Pack](https://kaylousberg.itch.io/) (CC0 - Public Domain).
 - Physics: [cannon-es](https://github.com/pmndrs/cannon-es) (MIT).

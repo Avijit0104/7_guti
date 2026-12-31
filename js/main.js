@@ -332,7 +332,11 @@ function leave(msg) {
 let myChar = 0;
 try { const c = parseInt(localStorage.getItem('sg_char'), 10); if (c >= 0 && c < CHARACTER_NAMES.length) myChar = c; } catch (_) { /* private mode */ }
 let portraits = null;
-function getPortraits() { if (!portraits) portraits = characterPortraits(renderer); return portraits; }
+function getPortraits() {
+  if (!portraits) portraits = characterPortraits(renderer, undefined, undefined, () => { showMyChar(); refreshPicker(); });
+  return portraits;
+}
+function refreshPicker() { for (const b of $('charGrid').children) b.querySelector('img').src = portraits[+b.dataset.c]; }
 function showMyChar() {
   $('charName').textContent = CHARACTER_NAMES[myChar];
   if (portraits) $('charImg').src = portraits[myChar];

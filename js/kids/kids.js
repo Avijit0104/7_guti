@@ -15,6 +15,16 @@ const CLIPS = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprin
   talk: 'Idle_Talking_Loop', wave: 'Interact', roll: 'Roll',
   // Sat Guti's extra moves: falling when hit, carrying a stone, holding the ball, setting a stone on the stack
   death: 'Death01', carry: 'Push_Loop', ball: 'Idle_Torch_Loop', crouchWalk: 'Crouch_Fwd_Loop', kneel: 'Fixing_Kneeling' };
+// one loader for the kids' pictures, so the game can wait until they have all arrived (the picker portraits do)
+let texPending = 0, texWaiters = [];
+const texMgr = new THREE.LoadingManager();
+texMgr.onStart = texMgr.onProgress = () => {};
+const texLoader = { load(url) {
+  texPending++;
+  const done = () => { if (--texPending === 0) { const w = texWaiters; texWaiters = []; w.forEach((f) => f()); } };
+  return new THREE.TextureLoader(texMgr).load(url, done, undefined, done);
+} };
+export const kidTexturesSettled = () => (texPending === 0 ? Promise.resolve() : new Promise((r) => texWaiters.push(r)));
 const ONCE = new Set(['jab', 'hit', 'shout', 'wave', 'roll', 'death']);
 // models/kids/chars/anims.glb is Sat Guti's own full animation file (same Quaternius rig): Double Take's copy keeps
 // only the moves Double Take uses, the others are flattened to the rest pose.
@@ -70,7 +80,7 @@ function loadHeads(dir) {
 function headTexture(ci, small) {
   const key = ci + (small ? 's' : '');
   if (lib.headTex[key]) return lib.headTex[key];
-  const t = new THREE.TextureLoader().load(lib.headDir + 'kid' + ci + (small ? '-s' : '') + '.jpg?v=' + HEADS_V);
+  const t = texLoader.load(lib.headDir + 'kid' + ci + (small ? '-s' : '') + '.jpg?v=' + HEADS_V);
   t.colorSpace = THREE.SRGBColorSpace; t.flipY = true; t.anisotropy = 4;
   return (lib.headTex[key] = t);
 }
@@ -87,7 +97,7 @@ const OLD_CLOTHES = new Set(['Tee', 'Sleeves', 'Collar', 'Trousers', 'Shorts', '
 function clothTexture(name, small) {
   const key = 'cloth-' + name + (small ? '-s' : '');
   if (lib.headTex[key]) return lib.headTex[key];
-  const t = new THREE.TextureLoader().load(lib.clothDir + name + (small ? '-s' : '') + '.webp?v=' + CLOTHES_V);
+  const t = texLoader.load(lib.clothDir + name + (small ? '-s' : '') + '.webp?v=' + CLOTHES_V);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return (lib.headTex[key] = t);
 }
@@ -166,7 +176,7 @@ function realHair(ki, xf, headBone) {
 function hairTexture(style, small) {
   const key = 'hair-' + style + (small ? '-s' : '');
   if (lib.headTex[key]) return lib.headTex[key];
-  const t = new THREE.TextureLoader().load(lib.headDir + key + '.webp?v=' + HEADS_V);
+  const t = texLoader.load(lib.headDir + key + '.webp?v=' + HEADS_V);
   t.colorSpace = THREE.NoColorSpace; t.flipY = true; t.anisotropy = 4;
   return (lib.headTex[key] = t);
 }
