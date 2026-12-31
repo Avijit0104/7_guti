@@ -42,9 +42,9 @@ KIDS = [  # gender 0 girl / 1 boy, age mix, race mix (caucasian, asian, african)
   dict(name='Priyanka', g=0, baby=0.16, race=(0.56, 0.31, 0.13), skin=0xefc4a4, lips=0xc96f66, iris=0x40261a,
        t={'head/head-oval': 0.5, 'mouth/mouth-cupidsbow-incr': 0.3, 'nose/nose-scale-horiz-decr': 0.25, 'eyebrows/eyebrows-angle-up': 0.15, **SLIM}),  dict(name='Panka', g=1, baby=0.15, race=(0.48, 0.32, 0.2), skin=0xdca580, lips=0xac604f, iris=0x382214,
        t={'head/head-square': 0.25, 'nose/nose-scale-horiz-incr': 0.15, 'eyebrows/eyebrows-angle-down': 0.1, **SLIM}),
-  dict(name='Bubai', g=1, baby=0.2, race=(0.53, 0.32, 0.15), skin=0xe9b996, lips=0xb6695a, iris=0x42291a,
+  dict(name='Bapi', g=1, baby=0.2, race=(0.53, 0.32, 0.15), skin=0xe9b996, lips=0xb6695a, iris=0x42291a,
        t={'head/head-round': 0.25, 'nose/nose-point-up': 0.2, 'mouth/mouth-scale-horiz-incr': 0.1, **SLIM}),
-  dict(name='Mou', g=0, baby=0.2, race=(0.54, 0.33, 0.13), skin=0xe6b38f, lips=0xc26a60, iris=0x3c2416,
+  dict(name='Tumpa', g=0, baby=0.2, race=(0.54, 0.33, 0.13), skin=0xe6b38f, lips=0xc26a60, iris=0x3c2416,
        t={'head/head-oval': 0.45, 'nose/nose-scale-horiz-decr': 0.2, 'mouth/mouth-upperlip-volume-incr': 0.15, **SLIM}),
 ]
 # MakeHuman's own CC0 hair and eyebrows (public/models/makehuman), fitted to each kid's head

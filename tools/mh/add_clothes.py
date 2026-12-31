@@ -9,7 +9,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(HERE, '../../models/kids/clothes')
-CAST_ORDER = ['Avijit', 'Titun', 'Vombol', 'Lullu', 'Bisu', 'Kanu', 'Munu', 'Suvo', 'Guddu', 'Koli', 'Priyanka', 'Panka', 'Bubai', 'Mou']  # js/kids/cast.js order
+CAST_ORDER = ['Avijit', 'Titun', 'Vombol', 'Lullu', 'Bisu', 'Kanu', 'Munu', 'Suvo', 'Guddu', 'Koli', 'Priyanka', 'Panka', 'Bapi', 'Tumpa']  # js/kids/cast.js order
 def rgb(c): return np.array([(c >> 16) & 255, (c >> 8) & 255, c & 255], float) / 255
 
 # name: donor kid, then the donor's part colours -> the new kid's colours (parts of the cloth picture, by colour)
@@ -20,10 +20,10 @@ NEW = {
     'Priyanka': dict(donor='Kanu', map=[(0x5a86c4, 0xf1e4c8), (0x2f8a76, 0x9e1f2c), (0xfbfaf4, 0xfdfdfd)]),
     # Panka: a red and cream checked shirt, dark navy trousers (Guddu's shirt and trousers)
     'Panka': dict(donor='Guddu', map=[(0xe0812a, 0xc62f2f), (0xf8e6c8, 0xf3dcd2), (0x4a3b30, 0x23283a)]),
-    # Bubai: a yellow tee with navy stripes, slate shorts (Vombol's tee and shorts)
-    'Bubai': dict(donor='Vombol', map=[(0x2f7fd6, 0xf0c419), (0xf7f7f7, 0x1e3a7a), (0xa58c5e, 0x3a4458)]),
-    # Mou: a mustard frock with little white flowers, two plaits with green ribbons (Titun's frock)
-    'Mou': dict(donor='Titun', map=[(0xff6f9c, 0xe8a91c), (0xfff3f7, 0xfffdf4), (0xffc2d6, 0xfbe6a2)]),
+    # Bapi: a yellow tee with navy stripes, slate shorts (Vombol's tee and shorts)
+    'Bapi': dict(donor='Vombol', map=[(0x2f7fd6, 0xf0c419), (0xf7f7f7, 0x1e3a7a), (0xa58c5e, 0x3a4458)]),
+    # Tumpa: a mustard frock with little white flowers, two plaits with green ribbons (Titun's frock)
+    'Tumpa': dict(donor='Titun', map=[(0xff6f9c, 0xe8a91c), (0xfff3f7, 0xfffdf4), (0xffc2d6, 0xfbe6a2)]),
 }
 
 meta = json.load(open(os.path.join(DIR, 'clothes.json')))

@@ -61,12 +61,12 @@ export const CAST = [
   { name: 'Panka', bn: 'পাঙ্কা', base: 'boy', body: 'Body', skin: 0xdca580, brows: 0x3a271d, h: 1.41,
     hairdo: { cap: 'crop', part: 1, color: HAIR },
     pieces: { Tee: [0xc62f2f, 0xf3dcd2, 'check', 10, 'buttons'], Collar: [0xc62f2f, 0xf3dcd2, 'check', 10], Trousers: [0x23283a, 0, 'plain'], Sneakers: [0x2a2a2a, 0xdedede, 'plain'] } },
-  // Bubai: a yellow tee with navy stripes, slate shorts
-  { name: 'Bubai', bn: 'বুবাই', base: 'boy', body: 'Body', skin: 0xe9b996, brows: 0x3a271d, h: 1.33,
+  // Bapi: a yellow tee with navy stripes, slate shorts
+  { name: 'Bapi', bn: 'বাপি', base: 'boy', body: 'Body', skin: 0xe9b996, brows: 0x3a271d, h: 1.33,
     hairdo: { cap: 'crop', fringe: true, color: HAIR },
     pieces: { Tee: [0xf0c419, 0x1e3a7a, 'hstripe', 16], Shorts: [0x3a4458, 0, 'plain'], Sneakers: [0xf0c419, 0xffffff, 'plain'] } },
-  // Mou: a mustard frock with little white flowers, two plaits with green ribbons
-  { name: 'Mou', bn: 'মৌ', base: 'girl', body: 'BodySkirt', skin: 0xe6b38f, brows: 0x3a271d, h: 1.32,
+  // Tumpa: a mustard frock with little white flowers, two plaits with green ribbons
+  { name: 'Tumpa', bn: 'টুম্পা', base: 'girl', body: 'BodySkirt', skin: 0xe6b38f, brows: 0x3a271d, h: 1.32,
     hairdo: { cap: 'girl', plaits: 2, ribbon: 0x1f9a62, color: HAIR },
     pieces: { Tee: [0xfbe6a2, 0, 'plain'], Frock: [0xe8a91c, 0xfffdf4, 'floral', 13, 'hem'], Sneakers: [0xffffff, 0xe8a91c, 'plain'] } },
 ];
