@@ -106,7 +106,7 @@ export function leadTarget(me, t, strength) {
   const sp = Math.hypot(t.vx, t.vz); if (sp < 0.6) return t;
   let q = t;
   for (let i = 0; i < 2; i++) {
-    const T = solveThrow(me, q, strength).T, k = Math.min(1, 4 / (sp * T || 1));   // lead at most 4 m
+    const T = solveThrow(me, q, strength).T, k = Math.min(1, 6 / (sp * T || 1));   // lead at most 6 m
     q = { ...t, x: t.x + t.vx * T * k, z: t.z + t.vz * T * k, px: t.x, pz: t.z };
   }
   return q;
