@@ -506,9 +506,10 @@ function controlLocal(dt) {
     // Aim by target (js/aim.js): a tap throws at the best target, a drag moves the target ring, the mouse or F puts
     // it where the crosshair meets the ground. The game works out the throw itself, so there is no power to judge.
     // Holding still for a moment steadies the aim: the ring shrinks and the throw gets more accurate.
-    if (inp.throwHeld) {
+    // (a very quick tap can press and let go between two frames: it still throws)
+    if (inp.throwHeld || (inp.release && !charging && !inp.cancel)) {
       if (!charging) { charging = true; holdT = 0; }
-      holdT += dt;
+      if (inp.throwHeld) holdT += dt;
       const list = targets(snap, myId, view.disp);
       let pt;
       if (inp.pull >= 0 && !inp.dragged) pt = autoTarget(me, snap, list, row[P.TEAM] !== snap.at);
