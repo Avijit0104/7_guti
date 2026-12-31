@@ -13,9 +13,9 @@ const BENCH_AFTER = 2.4; // seconds after being hit before an out player walks o
 // Bots never take character 0 (Kanu): she is only for human players.
 const botChar = (i) => BOTS[i % BOTS.length][1] % CHAR_COUNT;
 // Bots are the kids from the stories: each plays as the kid of the same name (Koli and Priyanka borrow a look).
-// Seven a side needs 14; past the 11 names the last ones repeat with a number.
+// Seven a side needs 14 and there are 11 names, so the last three repeat a name.
 const BOTS = [['Avijit', 0], ['Titun', 1], ['Vombol', 2], ['Lullu', 3], ['Bisu', 4], ['Kanu', 5], ['Munu', 6], ['Suvo', 7],
-  ['Guddu', 8], ['Koli', 6], ['Priyanka', 1], ['Vombol 2', 2], ['Suvo 2', 7], ['Bisu 2', 4]];
+  ['Guddu', 8], ['Koli', 6], ['Priyanka', 1], ['Vombol', 2], ['Suvo', 7], ['Bisu', 4]];
 const BOT_NAMES = BOTS.map((b) => b[0]);
 const G_GROUND = 1, G_BALL = 2, G_STONE = 4;
 
