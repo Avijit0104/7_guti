@@ -177,10 +177,10 @@ export class View {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.visible = false; m.renderOrder = order; m.userData.n = n; scene.add(m); return m;
     };
-    this.gN = 64;
+    this.gN = 96;
     this.gEdge = ribbon(this.gN, 0x1a0d04, 0.5, 20);
     this.gCore = ribbon(this.gN, 0xffffff, 0.95, 21);
-    this.gShadow = ribbon(this.gN, 0x1a0d04, 0.32, 19);
+    this.gShadow = ribbon(this.gN, 0xffffff, 0.45, 19);
     this.gLead = ribbon(2, 0xffffff, 0.7, 21);
     this.ghost = new THREE.Mesh(new THREE.SphereGeometry(C.BALL_R * 1.15, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false }));
     this.ghost.renderOrder = 22; this.ghost.visible = false; scene.add(this.ghost);
@@ -486,7 +486,7 @@ export class View {
       for (let i = 1; i < 240; i++) {
         vy -= C.GRAV * step; vx *= dampK; vy *= dampK; vz *= dampK;
         x += vx * step; y += vy * step; z += vz * step;
-        if (i % 2 === 0) pts.push(x, y, z);
+        if (i % 3 === 0) pts.push(x, y, z);
         const tt = i * step;
         if (B.ph === 'throw' && Math.hypot(x, z) < stackR && y < stackTop + C.BALL_R) { hit = 'stack'; break; }
         let ph = null;
@@ -511,18 +511,21 @@ export class View {
           let sx, sy, sz;
           if (flat) { sx = -tz; sy = 0; sz = tx; }
           else { const cx = cam.x - px, cy = cam.y - py, cz = cam.z - pz; sx = ty * cz - tz * cy; sy = tz * cx - tx * cz; sz = tx * cy - ty * cx; }
-          const L = Math.hypot(sx, sy, sz) || 1, w = width(j / Math.max(1, count - 1)) / 2 / L;
+          // never thinner than a few pixels, however far away it is
+          const far = Math.hypot(cam.x - px, cam.y - py, cam.z - pz) * 0.012;
+          const L = Math.hypot(sx, sy, sz) || 1, w = Math.max(width(j / Math.max(1, count - 1)), far * (width(1) / 0.11)) / 2 / L;
           arr.set([px + sx * w, py + sy * w, pz + sz * w, px - sx * w, py - sy * w, pz - sz * w], i * 6);
         }
         mesh.geometry.attributes.position.needsUpdate = true; mesh.visible = count > 1;
       };
-      const wCore = (k) => 0.075 * (0.55 + 0.45 * Math.min(1, k * 6)), wEdge = (k) => wCore(k) + 0.06;
+      const wCore = (k) => 0.11 * (0.6 + 0.4 * Math.min(1, k * 6)), wEdge = (k) => wCore(k) + 0.07;
       fill(this.gEdge, pts, n, wEdge, false);
       fill(this.gCore, pts, n, wCore, false);
       this.gCore.material.color.lerp(this._tc, Math.min(1, dt * 16));
       // its shadow on the ground, from your feet to under the hit
       const sh = []; for (let i = 0; i < n; i++) sh.push(pts[i * 3], 0.04, pts[i * 3 + 2]);
-      fill(this.gShadow, sh, n, () => 0.07, true);
+      fill(this.gShadow, sh, n, () => 0.12, true);
+      this.gShadow.material.color.copy(this.gCore.material.color);
       // ghost ball where the ball meets the target, with a rim facing you
       this.ghost.visible = this.ghostRim.visible = true;
       this.ghost.position.set(hx, hy, hz); this.ghostRim.position.set(hx, hy, hz); this.ghostRim.lookAt(cam);
@@ -535,7 +538,7 @@ export class View {
         this.tRing.scale.setScalar((hit === 'stack' ? 1.35 : 1) * (1 + Math.sin(ctx.time * 7) * 0.06));
         this.tRing.material.color.copy(this._tc);
         if (hq && Math.hypot(hq.hx - hq.x, hq.hz - hq.z) > 0.5) {   // a runner: from where they are to where they'll be
-          fill(this.gLead, [hq.x, 0.05, hq.z, hq.hx, 0.05, hq.hz], 2, () => 0.06, true);
+          fill(this.gLead, [hq.x, 0.05, hq.z, hq.hx, 0.05, hq.hz], 2, () => 0.12, true);
           this.gLead.material.color.copy(this._tc);
         }
       }
