@@ -88,7 +88,12 @@ function updateFullscreenUI() {
     $('btnFull').textContent = icon;
     $('btnFull').setAttribute('aria-label', full ? 'Exit fullscreen' : 'Enter fullscreen');
   }
-  if ($('btnMenuFull')) $('btnMenuFull').textContent = full ? '🗗' : '⛶';
+  if ($('btnMenuFull')) {
+    // corner marks pointing out (go full screen) or in (leave it)
+    const d = full ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5';
+    $('btnMenuFull').innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+    $('btnMenuFull').setAttribute('aria-label', full ? 'Leave full screen' : 'Full screen');
+  }
   if ($('btnLobbyFull')) $('btnLobbyFull').textContent = full ? '🗗 Exit' : '⛶ Fullscreen';
   setTimeout(resize, 100);
 }
