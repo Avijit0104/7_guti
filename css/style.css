@@ -222,7 +222,7 @@ input:focus { border-color: var(--amber); background: rgba(255,255,255,.09); }
 .charbtn { background: linear-gradient(135deg, rgba(255,198,90,.12), rgba(255,255,255,.04)); border: 1px solid var(--line2); border-radius: 16px; }
 .charbtn b { color: #fff; } .charbtn i { color: var(--amber); }
 details summary { color: var(--muted); }
-.pill { border-radius: 999px; background: var(--soft); border: 1px solid var(--line2); padding: 8px 14px; font-weight: 700; font-size: 13px; }
+.card .pill { position: static; height: 32px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line2); padding: 0 14px; font-weight: 700; font-size: 13px; }
 
 /* lobby */
 .lobby-card { width: min(860px, 100%); }
