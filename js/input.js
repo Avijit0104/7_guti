@@ -10,7 +10,8 @@ export class Input {
     this.keys = {};
     this.joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     this.look = { id: null, x: 0, y: 0 };
-    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    // ?touch=1 shows the phone controls on a computer too (for trying them out)
+    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || new URLSearchParams(location.search).get('touch') === '1';
     this.enabled = false;
 
     const $ = (id) => document.getElementById(id);
