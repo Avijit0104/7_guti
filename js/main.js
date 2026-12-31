@@ -565,7 +565,7 @@ function controlLocal(dt) {
       // Free aim: the point goes exactly where you steer it and never jumps onto the stack or a player.
       // The guide line (view.js) still shows in colour what the ball is heading for. A tap with no drag throws
       // at the stack on your knock turn, and otherwise straight ahead where you face.
-      const free = (x, z) => ({ x, y: 0.5, z, kind: null });
+      const free = (x, z) => ({ x, y: 0.35, z, kind: null });
       if (inp.pull >= 0 && !inp.dragged) {
         const st = ph === 'throw' && list.find((q) => q.kind === 'stack');
         pt = st ? free(st.x, st.z) : free(me.x - Math.sin(me.yaw) * 12, me.z - Math.cos(me.yaw) * 12);
@@ -573,7 +573,7 @@ function controlLocal(dt) {
       else if (inp.pull >= 0) {
         // the drag, turned to the ground the way the camera looks: up the screen is away from you
         const f = aimV.set(0, 0, -1).applyQuaternion(view.camera.quaternion); f.y = 0; f.normalize();
-        const L = Math.hypot(inp.pullX, inp.pullY), r = Math.max(110, innerHeight * 0.3), k = Math.min(1, L / r);
+        const L = Math.hypot(inp.pullX, inp.pullY), r = Math.max(150, innerHeight * 0.42), k = Math.min(1, L / r);
         const ux = inp.pullX / (L || 1), uy = -inp.pullY / (L || 1);
         const dx = f.x * uy - f.z * ux, dz = f.z * uy + f.x * ux, dist = 3 + (MAX_RANGE - 3) * k;
         pt = free(me.x + dx * dist, me.z + dz * dist);
