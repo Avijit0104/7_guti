@@ -191,12 +191,24 @@ export class View {
     this._v1 = new THREE.Vector3(); this._v2 = new THREE.Vector3(); this._v3 = new THREE.Vector3();
     this.aimHit = null; // what the aim arc meets: 'stack', 'enemy', 'mate' or null
     this._c = new THREE.Color(); this._tc = new THREE.Color();
-    // a short fading trail behind the ball in flight
-    this.trailN = 14;
-    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(C.BALL_R * 0.8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.35, depthWrite: false }), this.trailN);
-    this.trail.frustumCulled = false; this.trail.visible = false;
-    scene.add(this.trail);
+    // a short streak behind the ball in flight, in the colour of the kid who threw it, so everyone sees whose ball it is
+    this.trailN = 22;
+    this.trail = ribbon(this.trailN, 0xffffff, 0.8, 17);
+    this.trail.material.depthTest = true;
     this.trailPts = [];
+    this._trailCol = new THREE.Color();
+    // each kid's own colour: the brightest colour in their clothes (team colour for an all-white outfit)
+    this.kidCol = CAST.map((c) => {
+      let best = null, bs = 0.12;
+      for (const v of Object.values(c.pieces || {})) {
+        const col = new THREE.Color(v[0]), hsl = {}; col.getHSL(hsl);
+        const sc = hsl.s * Math.min(1, hsl.l * 2.2);
+        if (sc > bs) { bs = sc; best = col; }
+      }
+      if (!best) return null;
+      const hsl = {}; best.getHSL(hsl);
+      return new THREE.Color().setHSL(hsl.h, Math.max(0.7, hsl.s), Math.min(0.62, Math.max(0.5, hsl.l)));
+    });
     this._m = new THREE.Matrix4();
 
     // a soft round dot, so dust and sparks are not drawn as flat squares
@@ -563,15 +575,31 @@ export class View {
     }
     // ---- ball trail
     const flying = this.ball.visible && B.b[3] < 0 && (B.fl || B.ph === 'scramble') && this._ballSpeed > 6;
-    if (flying) { this.trailPts.unshift(this.ball.position.x, this.ball.position.y, this.ball.position.z); this.trailPts.length = Math.min(this.trailPts.length, this.trailN * 3); }
-    else this.trailPts.length = 0;
+    if (flying) {
+      if (!this.trailPts.length) {
+        const row = B.p.find((r) => r[P.ID] === B.b[5]);
+        const kc = row && this.kidCol[row[P.CHAR]];
+        this._trailCol.copy(kc || new THREE.Color(row ? TEAMS[row[P.TEAM]].color : 0xfff6c8));
+        this.trail.material.color.copy(this._trailCol);
+      }
+      this.trailPts.unshift(this.ball.position.x, this.ball.position.y, this.ball.position.z);
+      this.trailPts.length = Math.min(this.trailPts.length, this.trailN * 3);
+    } else if (this.trailPts.length) this.trailPts.length = Math.max(0, this.trailPts.length - 6); // the tail fades out
     const tn = this.trailPts.length / 3;
-    for (let i = 0; i < tn; i++) {
-      const sc = 1 - i / this.trailN;
-      this._m.makeScale(sc, sc, sc).setPosition(this.trailPts[i * 3], this.trailPts[i * 3 + 1], this.trailPts[i * 3 + 2]);
-      this.trail.setMatrixAt(i, this._m);
+    if (tn > 1) {
+      const arr = this.trail.geometry.attributes.position.array, T = this.trailPts, cp = cam.position;
+      for (let i = 0; i < this.trailN; i++) {
+        const j = Math.min(i, tn - 1), j0 = Math.max(0, j - 1), j1 = Math.min(tn - 1, j + 1);
+        const px = T[j * 3], py = T[j * 3 + 1], pz = T[j * 3 + 2];
+        const tx = T[j1 * 3] - T[j0 * 3], ty = T[j1 * 3 + 1] - T[j0 * 3 + 1], tz = T[j1 * 3 + 2] - T[j0 * 3 + 2];
+        const cx = cp.x - px, cy = cp.y - py, cz = cp.z - pz;
+        const sx = ty * cz - tz * cy, sy = tz * cx - tx * cz, sz = tx * cy - ty * cx;
+        const L = Math.hypot(sx, sy, sz) || 1, w = C.BALL_R * 1.5 * (1 - j / this.trailN) / L;
+        arr.set([px + sx * w, py + sy * w, pz + sz * w, px - sx * w, py - sy * w, pz - sz * w], i * 6);
+      }
+      this.trail.geometry.attributes.position.needsUpdate = true;
     }
-    this.trail.count = tn; this.trail.instanceMatrix.needsUpdate = true; this.trail.visible = tn > 1;
+    this.trail.visible = tn > 1;
 
     // ---- particles
     const pp = this.pPos, pv = this.pVel;

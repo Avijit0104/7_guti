@@ -656,7 +656,7 @@ export class Sim {
       pi: this.placerId, pf: r3(this.placeP), fs: FIELD.size, ly: FIELD.layout,
       p: this.players.map((p) => [p.id, p.team, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), r2(p.mv),
         (p.alive ? 1 : 0) | (p.bot ? 2 : 0) | (this.time - p.callT < C.CALL_TIME ? 4 : 0) | (p.bench ? 8 : 0) | (this.time - p.emoteT < EMOTE_TIME ? 16 : 0), p.carry, p.thr, p.tp, p.name, p.char]),
-      b: [r2(b.position.x), r2(b.position.y), r2(b.position.z), this.ball.holder, this.ball.live ? 1 : 0],
+      b: [r2(b.position.x), r2(b.position.y), r2(b.position.z), this.ball.holder, this.ball.live ? 1 : 0, this.ball.thrower],
       hl: this.phase === 'scramble' && this.ball.holder >= 0 ? Math.max(0, Math.ceil(holdMax(this.teamSize) - this.ball.holdT)) : -1, // seconds the holder has left
       s: this.stones.map((st) => {
         const q = st.body.quaternion, p = st.body.position;
