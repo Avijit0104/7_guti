@@ -93,6 +93,7 @@ export class View {
     // a rubber play ball: yellow-green felt with a white seam
     this.ballMat = new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.82, emissive: 0xff3b1f, emissiveIntensity: 0 });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(C.BALL_R, 24, 16), this.ballMat);
+    this.ball.scale.setScalar(0.8); // drawn a little smaller than its hit size, so it sits in a child's hand
     this.ball.castShadow = true;
     scene.add(this.ball);
 

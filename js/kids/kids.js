@@ -16,6 +16,8 @@ const CLIPS = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprin
   // Sat Guti's extra moves: falling when hit, carrying a stone, holding the ball, setting a stone on the stack
   death: 'Death01', carry: 'Push_Loop', ball: 'Idle_Torch_Loop', crouchWalk: 'Crouch_Fwd_Loop', kneel: 'Fixing_Kneeling' };
 const ONCE = new Set(['jab', 'hit', 'shout', 'wave', 'roll', 'death']);
+// models/kids/chars/anims.glb is Sat Guti's own full animation file (same Quaternius rig): Double Take's copy keeps
+// only the moves Double Take uses, the others are flattened to the rest pose.
 const LOWER = /^(root|pelvis|thigh|calf|foot|ball)/;
 const PAT = { plain: 0, check: 1, stripe: 2, hstripe: 3, dots: 4, floral: 5, jacket: 6 };
 const PAT_BODY = 10, PAT_EYE = 11, PAT_HAIR = 12, PAT_NOLINE = 13, PAT_LOCK = 14, PAT_HEAD = 15, PAT_REAL = 16, PAT_CLOTH = 17; // LOCK: hair made in hair.js (plain colour, soft rim)

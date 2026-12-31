@@ -410,7 +410,7 @@ function buildField(scene, quality, set) {
   const stone = new THREE.MeshLambertMaterial({ color: 0x9b8f84, flatShading: true });
   const water = new THREE.MeshLambertMaterial({ color: 0x2f6f86 });
   const wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2c });
-  const leaf = new THREE.MeshLambertMaterial({ color: 0x3f8a3a, flatShading: true });
+  const leaf = new THREE.MeshLambertMaterial({ color: 0x3f8a3a });
   const add = (m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
   for (const o of OBSTACLES) {
     if (o.kind === 'hay') {
@@ -440,9 +440,10 @@ function buildField(scene, quality, set) {
       const trunk = add(new THREE.Mesh(new THREE.CylinderGeometry(o.r * 0.8, o.r, o.h * 0.7, 8), trunkMat));
       trunk.position.set(o.x, o.h * 0.35, o.z);
       for (let k = 0; k < 3; k++) {
-        const b = add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.7 + r() * 0.7, 1), leaf));
+        const b = add(new THREE.Mesh(lumpy(2, 20 + k), leaf.clone()));
+        b.material.color.setHSL(0.28 + r() * 0.05, 0.5, 0.26 + r() * 0.07); b.scale.setScalar(1.7 + r() * 0.7);
         b.position.set(o.x + (k - 1) * 1.3, o.h * 0.75 + (k === 1 ? 0.9 : 0), o.z + (r() - 0.5) * 1.6);
-        b.scale.y = 0.8;
+        b.scale.y *= 0.8;
       }
     }
   }

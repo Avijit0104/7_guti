@@ -13,6 +13,7 @@ const HIT_TIME = 0.28;  // the stumble when hit, before falling
 const PICK_TIME = 0.45; // the quick bend to pick a stone up
 const THROW_SPEED = 1.7;
 const ARM_AXIS = new THREE.Vector3(0, 0, 1);
+const SMALL = matchMedia('(pointer: coarse)').matches;
 
 export const KIDS = CAST;
 export const loadKidPeople = (base = 'models/kids/chars/') => loadKids(base).then(() => true)
@@ -23,7 +24,8 @@ export class KidPerson {
   constructor({ id = 0, outfit = -1, shirt = 0xe2483d, name = '', labelCss = '#fff' }) {
     const ci = outfit >= 0 ? outfit % CAST.length : id % CAST.length, c = CAST[ci];
     this.outfit = ci;
-    const kid = this.kid = new Kid(ci, { outline: false });
+    // phones get the lighter head and clothes pictures, computers the sharp ones
+    const kid = this.kid = new Kid(ci, { outline: !SMALL });
     this.group = kid.group;
     this.model = kid.model;
     kid.model.rotation.y = Math.PI; // the kid faces +Z, the game faces -Z
