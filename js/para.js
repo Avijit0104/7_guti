@@ -160,6 +160,9 @@ class Crowd {
       const k = new Kid({ id: 3 + i * 5, shirt: [0xe2483d, 0x2d6fd0, 0xf0b429, 0x3aa35a, 0xff7a3d, 0x8a5bd6][i % 6] });
       if (k.label) k.label.visible = false;
       if (k.glow) k.glow.visible = false;
+      // light on the phone: no shadow, and skipped when off screen (they stand still at the edge of the scene)
+      k.mesh.castShadow = false; k.mesh.frustumCulled = true;
+      k.mesh.geometry.computeBoundingSphere(); k.mesh.geometry.boundingSphere.radius *= 1.6;
       k.group.position.set(p.x, p.y, p.z); k.group.rotation.y = p.face;
       k.baseY = p.y; k.ph = i * 1.7; k.cheer = 0;
       scene.add(k.group);
@@ -167,8 +170,15 @@ class Crowd {
     });
   }
   cheer(strength = 1) { for (const k of this.kids) k.cheer = Math.max(k.cheer, strength * (0.8 + Math.random() * 0.6)); }
+  set visible(v) { for (const k of this.kids) k.group.visible = v; }
   update(dt) {
+    // while nobody is cheering they only sway, so their pose is refreshed a few times a second, not every frame
+    this.acc = (this.acc || 0) + dt;
+    const busy = this.kids.some((k) => k.cheer > 0);
+    if (!busy && this.acc < 0.2) return;
+    dt = this.acc; this.acc = 0;
     for (const k of this.kids) {
+      if (!k.group.visible) continue;
       k.ph += dt;
       const c = k.cheer = Math.max(0, k.cheer - dt * 0.6);
       const hop = c > 0 ? Math.abs(Math.sin(k.ph * 9)) * 0.28 * Math.min(1, c) : 0;
@@ -266,5 +276,5 @@ export function buildPara(scene, quality, fx, fz, r, lumpyGeo) {
       watch.push({ x: s.x + Math.cos(s.ry) * off, z: s.z - Math.sin(s.ry) * off, y: s.y, face: s.face + (Math.random() - 0.5) * 0.4 });
     }
   }
-  return new Crowd(scene, watch.slice(0, low ? 5 : 9));
+  return new Crowd(scene, watch.slice(0, low ? 4 : 7));
 }

@@ -67,10 +67,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .touch #charge { left: auto; top: auto; margin: 0; right: calc(max(22px, env(safe-area-inset-right)) + 92px); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 4px); width: 12px; height: 150px; }
 .touch #chargeFill { top: auto; right: 0; width: auto; height: var(--p); background: linear-gradient(0deg, #8af07a, #ffe066 60%, #ff7a3d); }
 .touch #charge b { left: 0; right: 0; bottom: auto; top: 0; width: auto; height: 10%; }
-#aimTip { position: absolute; left: 50%; top: calc(50% + 140px); transform: translateX(-50%); font-weight: 800; font-size: 14px; letter-spacing: .3px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; opacity: 0; transition: opacity .1s; white-space: nowrap; }
-.touch #aimTip { top: calc(50% + 60px); }
-#aimTip.on { opacity: 1; }
-#aimTip.stack { color: #8dff8a; } #aimTip.cancel { color: #ffd0c8; } #aimTip.enemy { color: #ff8a7d; } #aimTip.mate { color: #9fdcff; }
+#aimTip { position: absolute; left: 50%; top: calc(50% + 120px); transform: translate(-50%, 4px); padding: 6px 14px 7px; border-radius: 999px; background: rgba(12, 16, 24, .55); border: 1px solid rgba(255,255,255,.14); font: 600 13px/1.15 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .4px; color: #fff; text-align: center; pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s, border-color .15s, box-shadow .15s; white-space: nowrap; }
+#aimTip small { display: block; font-weight: 500; font-size: 11px; opacity: .72; letter-spacing: .2px; margin-top: 2px; }
+.touch #aimTip { top: calc(50% + 56px); }
+#aimTip.on { opacity: 1; transform: translate(-50%, 0); }
+#aimTip.stack { border-color: rgba(120, 255, 190, .5); } #aimTip.enemy { border-color: rgba(255, 120, 110, .55); } #aimTip.mate { border-color: rgba(130, 200, 255, .5); } #aimTip.cancel { color: #ffd6cf; }
+#aimTip.ready { border-color: rgba(255, 236, 170, .9); box-shadow: 0 0 18px rgba(255, 220, 130, .45); }
+#aimFlash { position: absolute; left: 50%; top: 38%; transform: translate(-50%, 0) scale(.9); font: 800 30px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 1px; color: #fff; pointer-events: none; opacity: 0; text-shadow: 0 2px 14px rgba(0,0,0,.35); }
+#aimFlash.on { animation: aimFlash .9s ease-out forwards; }
+#aimFlash.perfect { color: #ffe7a3; text-shadow: 0 0 22px rgba(255, 200, 90, .75), 0 2px 8px rgba(0,0,0,.4); }
+#aimFlash.strong { color: #e8f4ff; font-size: 24px; }
+@keyframes aimFlash { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.85); } 18% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 70% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -16px) scale(1); } }
 #keys { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; background: rgba(0,0,0,.4); padding: 4px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
 .touch #keys { display: none; }
 

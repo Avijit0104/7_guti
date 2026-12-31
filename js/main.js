@@ -14,7 +14,7 @@ import { CHARACTER_NAMES, CAST } from './cast.js';
 import { loadKidPeople as loadPeople } from './kidperson.js';
 import { characterPortraits } from './portraits.js';
 import { Minimap } from './minimap.js';
-import { solveThrow, targets, snapTo, autoTarget, MAX_RANGE } from './aim.js';
+import { solveThrow, targets, snapTo, autoTarget, MAX_RANGE, pulseAt, strengthOf, STACK_Y } from './aim.js';
 
 const $ = (id) => document.getElementById(id);
 const input = new Input();
@@ -22,7 +22,7 @@ const hud = new Hud();
 document.body.classList.toggle('touch', input.isTouch);
 
 // ---------- renderer ----------
-const quality = { shadows: true, shadowSize: input.isTouch ? 1024 : 2048, low: input.isTouch, maxPR: input.isTouch ? 1.5 : 2 };
+const quality = { shadows: true, shadowSize: input.isTouch ? 1024 : 2048, low: input.isTouch, maxPR: input.isTouch ? 1.25 : 2 };
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !input.isTouch, powerPreference: 'high-performance' });
 let pixelRatio = Math.min(devicePixelRatio || 1, quality.maxPR);
@@ -100,6 +100,7 @@ let sim = null, hostNet = null, guestNet = null;
 let myId = -1, snap = null, teamSize = 3;
 const SLOW_TIME = 0.8;
 let slowmoT = 0;
+let aimPulse = 0, aimStrength = 0;
 let fpp = false, holdT = 0, charging = false, netAcc = 0, sendAcc = 0, time = 0;
 let wasMatchEnd = false;
 const me = { x: 0, y: 0, z: 9, vy: 0, yaw: 0, pitch: -0.12, mv: 0, tp: -1 };
@@ -137,7 +138,7 @@ function handleEvent(e) {
   else if (e.k === 'roundEnd' && e.w >= 0 && e.w === teamOf(myId)) buzz([40, 60, 40, 60, 80]);
   switch (e.k) {
     case 'round': sfx.whistle(); hud.banner(`Round ${e.n}<small>${tname(e.at)} attacks</small>`); break;
-    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Tap THROW to throw at the stack, or drag from it to aim and let go</small>' : 'Your throw!<small>Hold the mouse button, point at the stack, let go</small>', 3); else hud.feed(`${tag(e.id)} steps up to throw`); break;
+    case 'turn': if (mine) hud.banner(input.isTouch ? 'Your throw!<small>Tap THROW, or hold it and let go as the ring closes for a harder hit</small>' : 'Your throw!<small>Hold the mouse, point at the stack, let go as the ring closes</small>', 3); else hud.feed(`${tag(e.id)} steps up to throw`); break;
     case 'throw': sfx.throw(); break;
     case 'bounce': sfx.bounce(e.v); break;
     case 'miss': sfx.miss(); hud.feed(`${tag(e.id)} missed the stack`); break;
@@ -390,7 +391,7 @@ try { applyField(localStorage.getItem('sg_field') || 'normal', localStorage.getI
 function syncField() {
   if (mode === 'guest' && snap && snap.fs && (snap.fs !== FIELD.size || snap.ly !== FIELD.layout)) applyField(snap.fs, snap.ly);
   const k = FIELD.size + '|' + FIELD.layout;
-  if (k !== builtField) { builtField = k; world.rebuild(); }
+  if (k !== builtField) { builtField = k; world.rebuild(); if (world.crowdOff && world.crowd) world.crowd.visible = false; }
 }
 function pickField(size, layout) {
   try { localStorage.setItem('sg_field', size); localStorage.setItem('sg_layout', layout); } catch (_) { /* private mode */ }
@@ -534,7 +535,13 @@ function controlLocal(dt) {
         pt = snapTo({ x: gx, z: gz }, list);
       }
       aimPt = pt; aimCancel = !!inp.inDead;
-      const sol = solveThrow(me, pt);
+      // strength comes from timing (pulseAt): let go as the ring closes for a hard, flat throw that sends more
+      // stones flying. A hard throw at the stack aims a little lower, where it knocks the most stones.
+      aimPulse = inp.throwHeld ? pulseAt(holdT) : 0;
+      const st = strengthOf(aimPulse);
+      if (pt.kind === 'stack') pt = { ...pt, y: STACK_Y * (1 - 0.45 * st) };
+      const sol = solveThrow(me, pt, st);
+      aimStrength = st;
       aimSol = sol;
       aimVel[0] = sol.v[0]; aimVel[1] = sol.v[1]; aimVel[2] = sol.v[2];
     }
@@ -545,10 +552,11 @@ function controlLocal(dt) {
         const sp = (3.4 - 1.2 * aimSteady) * Math.PI / 180, ang = gaussish() * sp, c = Math.cos(ang), sn = Math.sin(ang);
         const d = aimSol.d, nd = [d[0] * c - d[2] * sn, d[1] + gaussish() * sp * 0.6, d[0] * sn + d[2] * c];
         doAction({ k: 'throw', d: nd, p: Math.max(0, Math.min(1, aimSol.p * (1 + gaussish() * sp * 0.3))) });
+        if (aimStrength >= 1) hud.flash('Perfect!', 'perfect'); else if (aimStrength > 0.45) hud.flash('Strong', 'strong');
       } else if (inp.cancel) hud.feed('Throw cancelled');
-      charging = false; aimSol = null; aimPt = null;
+      charging = false; aimSol = null; aimPt = null; aimPulse = 0;
     }
-  } else { charging = false; aimSol = null; aimPt = null; }
+  } else { charging = false; aimSol = null; aimPt = null; aimPulse = 0; }
   if (inp.act && alive) doAction({ k: 'act' });
   if (inp.call && alive) doAction({ k: 'call' });
   if (inp.emote && alive) doAction({ k: 'emote' });
@@ -603,10 +611,10 @@ function frame(now) {
     if (mode !== 'menu') {
       if (wasMatchEnd && snap.ph !== 'matchEnd' && hud.screen === 'result') hud.show('game');
       wasMatchEnd = snap.ph === 'matchEnd';
-      hud.update(snap, myId, { fpp, charging, steady: aimSteady, cancelArmed: charging && aimCancel, aimHit: view.aimHit, touch: input.isTouch });
+      hud.update(snap, myId, { fpp, charging, steady: aimSteady, pulse: aimPulse, cancelArmed: charging && aimCancel, aimHit: view.aimHit, touch: input.isTouch });
     }
     const orbit = mode === 'menu' || inLobby;
-    view.update(dt, { myId, me: mode === 'menu' ? null : me, fpp, aiming: charging && !aimCancel, aimVel, aimPt, steady: aimSteady, time });
+    view.update(dt, { myId, me: mode === 'menu' ? null : me, fpp, aiming: charging && !aimCancel, aimVel, aimPt, steady: aimSteady, pulse: aimPulse, strength: aimStrength, time });
     if (orbit) {
       const a = time * 0.12;
       camera.position.set(Math.sin(a) * 15, 5.5, Math.cos(a) * 15);
@@ -621,10 +629,13 @@ function frame(now) {
   // keep it smooth: drop the render resolution if the device struggles, then shadows; after a long smooth spell
   // (well above 50 fps for 10 s) step the resolution back up a little
   if (dt > 1 / 42) { slowT += dt; fastT = 0; } else { fastT += dt; if (fastT > 2) slowT = 0; }
-  if (slowT > 2.5) {
+  if (slowT > 1.5) {
     slowT = 0;
-    if (pixelRatio > 0.8) { pixelRatio = Math.max(0.75, pixelRatio - 0.2); renderer.setPixelRatio(pixelRatio); resize(); }
+    // cheapest loss first: resolution down to 1x, then shadows, then the watching kids, then resolution again
+    if (pixelRatio > 1.05) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); }
     else if (world.sun.castShadow) { world.sun.castShadow = false; }
+    else if (world.crowd && !world.crowdOff) { world.crowdOff = true; world.crowd.visible = false; }
+    else if (pixelRatio > 0.8) { pixelRatio = Math.max(0.75, pixelRatio - 0.15); renderer.setPixelRatio(pixelRatio); resize(); }
     upT = -30; // do not climb straight back after slowing down
   }
   if (dt < 1 / 55) upT += dt; else upT = Math.min(upT, 0);

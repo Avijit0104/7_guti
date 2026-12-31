@@ -8,7 +8,7 @@ const P = { ID: 0, TEAM: 1, X: 2, Y: 3, Z: 4, FLAGS: 8 }; // the snapshot row la
 export const MAX_RANGE = 24;     // furthest target, metres
 const MAGNET = 2.3;              // the ring jumps onto a player or the stack this close to it
 const STEP = 1 / 60, DAMP = Math.pow(1 - C.BALL_DAMP, STEP);
-const STACK_Y = STONES.reduce((a, s) => a + s.hh * 2, 0) * 0.5; // aim at the middle of the stack
+export const STACK_Y = STONES.reduce((a, s) => a + s.hh * 2, 0) * 0.5; // aim at the middle of the stack
 
 // height of a ball thrown from hp at speed s and angle a when it has gone R metres sideways (same steps as the arc)
 function heightAt(hp, R, s, a) {
@@ -24,9 +24,12 @@ function heightAt(hp, R, s, a) {
 }
 
 // The throw that lands on target t {x,y,z}: a flat, quick arc for near targets, a higher one for far targets.
-export function solveThrow(me, t) {
+// strength 0..1: 0 is the easy throw (just enough speed, a soft arc), 1 is the hardest throw the game allows
+// (fast and flat). How hard the ball meets the stack decides how many stones come off (config.js stonesKnocked).
+export function solveThrow(me, t, strength = 0) {
   const hp = handPos(me), dx = t.x - hp[0], dz = t.z - hp[2], R = Math.max(0.5, Math.hypot(dx, dz));
-  let s = Math.min(C.THROW_MAX, Math.max(C.THROW_MIN + 1, 7 + R * 0.62)), a = 0.15;
+  const easy = Math.min(C.THROW_MAX, Math.max(C.THROW_MIN + 1, 7 + R * 0.62));
+  let s = easy + (C.THROW_MAX - easy) * Math.pow(Math.max(0, Math.min(1, strength)), 1.8), a = 0.15;
   for (let tries = 0; tries < 8; tries++) {
     // the low arc: height at R rises with the angle up to about 0.75 rad
     let lo = -0.35, hi = 0.75;
@@ -80,3 +83,15 @@ export function autoTarget(me, snap, list, wantEnemy) {
   if (best) return { x: best.x, y: best.y, z: best.z, kind: 'enemy' };
   return { x: me.x + fx * 14, y: 0.15, z: me.z + fz * 14, kind: null };
 }
+
+// The strength pulse: while you hold THROW a thin ring closes in on the target and opens again (once a second).
+// Let go as it closes for a hard throw. A quick tap is the easy throw. Returns 0..1.
+export const PULSE = 1.1;
+export function pulseAt(holdT) {
+  if (holdT < 0.12) return 0;
+  const f = ((holdT - 0.12) % PULSE) / PULSE;   // 0 open, 0.5 closed, 1 open again
+  return 1 - Math.abs(2 * f - 1);
+}
+// how the strength is scored: near the closed ring counts as a perfect release
+export const PERFECT = 0.88; // the closed ring: a window of about an eighth of a second
+export function strengthOf(pulse) { return pulse > PERFECT ? 1 : Math.pow(pulse, 1.5) * 0.62; }

@@ -358,7 +358,7 @@ function buildField(scene, quality, set) {
   scene.add(treeTrunk, blob);
 
   // the para round the field: houses with a rok, the banyan, the pond and ghat, the wall and cycles, the tea stall
-  const crowd = buildPara(scene, quality, C.FIELD_X, C.FIELD_Z, r, lumpy(2, 41));
+  const crowd = buildPara(scene, quality, C.FIELD_X, C.FIELD_Z, r, lumpy(quality.low ? 1 : 2, 41));
   const hay = new THREE.MeshLambertMaterial({ color: 0xd8b85a, flatShading: true });
   const clay = new THREE.MeshLambertMaterial({ color: 0xa5532e });
 

@@ -19,7 +19,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 1. **The Stack**: In the middle of the field stands a tower of 7 flat stones arranged from largest at the base to smallest at the top.
 2. **Throw Phase**:
    - Attackers take turns throwing a ball from behind the throw line (11 meters away).
-   - A swinging power meter determines the speed and force of the throw.
+   - How hard the ball meets the stack decides how many stones fall: a soft hit only slides the top stone off, a hard, low hit sends all seven flying. Throw strength comes from timing (see the controls).
    - The stack scatters realistically based on velocity and point of impact:
      - Soft hits knock off only the top stones.
      - Hard, low hits send all 7 stones flying across the field.
@@ -45,7 +45,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 ### Desktop (Keyboard & Mouse)
 - **WASD / Arrow Keys**: Move
 - **Mouse**: Look around (click canvas to lock pointer)
-- **Hold Left Click or F**: Power fills up (full in about a second), release to throw; right-click or Esc cancels
+- **Hold Left Click or F**: point the crosshair; a thin ring closes in on the target and opens again. Let go as it closes for a hard throw (Perfect!); right-click or Esc cancels
 - **E**: Grab stone / Pick up ball / Place stone at stack
 - **Space**: Jump
 - **V**: Toggle First-Person (FPP) and Third-Person (TPP) view
@@ -56,7 +56,7 @@ Playable on mobile and desktop browsers with no installation, accounts, or build
 ### Mobile & Touch
 - **Left Screen / Joystick**: Move
 - **Right Screen**: Drag to aim / look around
-- **THROW Button**: Tap to throw at the best target (the stack, or the opponent you face). Or drag from it to move the target ring (further = further away) and let go; hold the ring still a moment and it shrinks for a surer throw. Slide back onto the button before letting go to cancel
+- **THROW Button**: Tap for a quick, easy throw at the best target (the stack, or the opponent you face), about 4 stones. Hold it and a thin ring closes in on the target: let go as it closes for a hard throw (Perfect! usually all 7 stones). Drag while holding to move the target; slide back onto the button before letting go to cancel
 - **GRAB Button**: Pick up stones / ball or rebuild stack
 - **JUMP Button**: Jump
 - **TPP / FPP Button**: Toggle camera perspective

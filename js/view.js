@@ -132,22 +132,41 @@ export class View {
 
     // aim arc: the whole flight, dot by dot, to where the ball first meets something (the stack, a player, the
     // ground). The ring at the end turns green over the stack, red over a player you can hit, blue for a pass.
-    this.arcN = 44;
-    this.arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }), this.arcN);
+    this.arcN = 36;
+    this.arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), this.arcN);
     this.arc.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.arcN * 3), 3);
     this.arc.frustumCulled = false; this.arc.visible = false; this.arc.renderOrder = 3;
     scene.add(this.arc);
     this.land = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
     this.land.rotation.x = -Math.PI / 2; this.land.visible = false; this.land.renderOrder = 3;
     scene.add(this.land);
-    // the target ring of a throw: its size is how far the ball may stray (shrinks as you hold the aim steady)
-    this.aimRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
-    this.aimRing.rotation.x = -Math.PI / 2; this.aimRing.renderOrder = 3; this.aimRing.visible = false; scene.add(this.aimRing);
+    // The reticle on the ground where the throw is going: a soft glow, a thin ring with four small ticks that turn
+    // slowly, a centre dot, and an outer strength ring that closes in while THROW is held (let go as it closes).
+    // aimRing is the group, so the rest of the code can show, move and size it as one.
+    const rmat = (o = 0.9) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+    this.aimRing = new THREE.Group(); this.aimRing.visible = false; scene.add(this.aimRing);
+    const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+    const gg = gc.getContext('2d'), grd = gg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,255,255,0.55)'); grd.addColorStop(0.55, 'rgba(255,255,255,0.18)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    gg.fillStyle = grd; gg.fillRect(0, 0, 64, 64);
+    const flat = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this.aimRing.add(m); return m; };
+    this.retGlow = flat(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }));
+    this.retRing = flat(new THREE.RingGeometry(0.95, 1, 64), rmat(0.95));
+    this.retDot = flat(new THREE.CircleGeometry(0.07, 16), rmat(0.95));
+    this.retTicks = new THREE.Group(); this.aimRing.add(this.retTicks);
+    for (let i = 0; i < 4; i++) {
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.26), rmat(0.95));
+      const a = i * Math.PI / 2; t.position.set(Math.sin(a) * 1.22, 0, Math.cos(a) * 1.22); t.rotation.set(-Math.PI / 2, 0, -a); t.renderOrder = 3;
+      this.retTicks.add(t);
+    }
+    this.retPulse = flat(new THREE.RingGeometry(0.97, 1, 64), rmat(0.7));
+    this.retMats = [this.retRing, this.retDot, this.retPulse, this.retGlow, ...this.retTicks.children].map((m) => m.material);
+    this.retCol = new THREE.Color(0xffffff); this.retScale = 1;
     this.lockRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
     this.lockRing.rotation.x = -Math.PI / 2; this.lockRing.visible = false; this.lockRing.renderOrder = 3;
     scene.add(this.lockRing);
     this.aimHit = null; // what the aim arc meets: 'stack', 'enemy', 'mate' or null
-    this._c = new THREE.Color();
+    this._c = new THREE.Color(); this._tc = new THREE.Color();
     // a short fading trail behind the ball in flight
     this.trailN = 14;
     this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(C.BALL_R * 0.8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.35, depthWrite: false }), this.trailN);
@@ -434,11 +453,11 @@ export class View {
         if (d) people.push({ x: d.x, y: d.y, z: d.z, mate: r[P.TEAM] === myTeam });
       }
       let x = hp[0], y = hp[1], z = hp[2], vx = v[0], vy = v[1], vz = v[2], n = 0, hit = null, hx = x, hz = z;
-      const pts = [];
+      const pts = [], flow = 3 - (Math.floor(ctx.time * 24) % 4);
       for (let i = 0; i < 240; i++) {
         vy -= C.GRAV * step; vx *= dampK; vy *= dampK; vz *= dampK;
         x += vx * step; y += vy * step; z += vz * step;
-        if (i % 3 === 2) pts.push(x, y, z);
+        if ((i + flow) % 4 === 3) pts.push(x, y, z);   // the dots drift toward the target
         if (B.ph === 'throw' && Math.hypot(x, z) < stackR && y < stackTop + C.BALL_R) { hit = 'stack'; hx = x; hz = z; break; }
         let ph = null;
         for (const q of people) if (Math.hypot(x - q.x, z - q.z) < 0.38 && y > q.y && y < q.y + C.PLAYER_H) { ph = q; break; }
@@ -446,33 +465,34 @@ export class View {
         if (y < C.BALL_R) { hx = x; hz = z; break; }
       }
       const N = Math.min(this.arcN, pts.length / 3);
-      const col = hit === 'stack' ? 0x6dff7a : hit === 'enemy' ? 0xff5a4d : hit === 'mate' ? 0x7fd0ff : 0xffffff;
+      const col = hit === 'stack' ? 0x7dffc4 : hit === 'enemy' ? 0xff6f61 : hit === 'mate' ? 0x8cc8ff : 0xffffff;
       for (let i = 0; i < N; i++) {
-        const k = i / Math.max(1, N - 1), sc = 1.15 - 0.45 * k;
+        const k = i / Math.max(1, N - 1), sc = (0.6 + 0.8 * Math.sin(Math.PI * Math.min(1, k * 1.15))) * (i < 2 ? 0.5 : 1);
         this._m.makeScale(sc, sc, sc).setPosition(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
         this.arc.setMatrixAt(i, this._m);
-        this._c.setHex(0xffffff).lerp(this._c.clone().setHex(col), 0.25 + 0.75 * k).multiplyScalar(1 - 0.45 * k);
+        this._c.setHex(0xffffff).lerp(this._tc.setHex(col), 0.2 + 0.8 * k);
         this.arc.setColorAt(i, this._c);
       }
       this.arc.count = N; this.arc.instanceMatrix.needsUpdate = true; this.arc.instanceColor.needsUpdate = true; this.arc.visible = N > 0;
-      this.land.visible = true;
-      this.land.position.set(hx, 0.04, hz);
-      this.land.material.color.setHex(col);
-      this.land.scale.setScalar(hit ? 1.4 + Math.sin(ctx.time * 10) * 0.12 : 1);
-      if (hit) {
-        this.lockRing.visible = true;
-        this.lockRing.material.color.setHex(col);
-        if (hit === 'stack') this.lockRing.position.set(0, 0.05, 0); else this.lockRing.position.set(hx, 0.05, hz);
-        this.lockRing.scale.setScalar(1 + Math.sin(ctx.time * 8) * 0.08);
-      }
+      // the reticle sits on the target and takes its colour; the old landing and lock rings are not drawn
+      const want = ctx.aimPt || { x: hx, z: hz };
       this.aimHit = hit;
-      if (ctx.aimPt) {
-        const dist = Math.hypot(ctx.aimPt.x - hp[0], ctx.aimPt.z - hp[2]), sp = (3.4 - 1.2 * (ctx.steady || 0)) * Math.PI / 180;
-        this.aimRing.visible = true;
-        this.aimRing.position.set(ctx.aimPt.x, 0.06, ctx.aimPt.z);
-        this.aimRing.scale.setScalar(Math.max(0.3, dist * Math.tan(sp) * 1.6));
-        this.aimRing.material.color.setHex(hit ? col : 0xffe066);
-      }
+      const hp2 = hp, dist = Math.hypot(want.x - hp2[0], want.z - hp2[2]), sp = (3.4 - 1.2 * (ctx.steady || 0)) * Math.PI / 180;
+      const size = Math.max(0.32, dist * Math.tan(sp) * 1.5) * (hit === 'stack' ? 1.25 : 1);
+      this.retScale += (size - this.retScale) * Math.min(1, dt * 14);   // eases instead of jumping
+      this.aimRing.visible = true;
+      this.aimRing.position.set(want.kind === 'stack' ? 0 : want.x, 0.06, want.kind === 'stack' ? 0 : want.z);
+      this.aimRing.scale.setScalar(this.retScale);
+      this.retTicks.rotation.y = ctx.time * 0.9;
+      const pulse = ctx.pulse || 0, perfect = pulse > 0.88;
+      // the strength ring: wide and faint when open, tight and bright as it closes on the reticle
+      this.retPulse.visible = pulse > 0;
+      this.retPulse.scale.setScalar(1 + (1 - pulse) * 1.3);
+      this.retPulse.material.opacity = 0.25 + 0.65 * pulse;
+      this.retCol.setHex(perfect ? 0xffe7a3 : col);
+      for (const m of this.retMats) m.color.lerp(this.retCol, Math.min(1, dt * 16));
+      this.retGlow.material.opacity = perfect ? 1 : hit ? 0.75 : 0.45;
+      this.retDot.scale.setScalar(hit ? 1 + Math.sin(ctx.time * 9) * 0.15 : 1);
     }
     // ---- ball trail
     const flying = this.ball.visible && B.b[3] < 0 && (B.fl || B.ph === 'scramble') && this._ballSpeed > 6;

@@ -33,6 +33,13 @@ export class Hud {
     this.screen = name;
   }
 
+  // a quick word over the aim when a throw goes: 'Perfect!' or 'Strong'
+  flash(text, cls) {
+    const el = this.flashEl || (this.flashEl = document.getElementById('aimFlash'));
+    if (!el) return;
+    el.textContent = text; el.className = ''; void el.offsetWidth; el.className = 'on ' + cls;
+    if (this.tipsLeft > 0) { this.tipsLeft--; try { localStorage.setItem('sg_pulse_tip', String(6 - this.tipsLeft)); } catch (_) { /* private mode */ } }
+  }
   banner(html, secs = 2.2) {
     const b = this.el.banner;
     b.innerHTML = html; b.classList.add('on');
@@ -168,9 +175,14 @@ export class Hud {
     this._set('cam', st.fpp, (v) => { e.bCam.textContent = v ? 'FPP' : 'TPP'; });
     if (st.charging) {
       if (!e.aimTip) e.aimTip = document.getElementById('aimTip');
-      const tip = st.cancelArmed ? 'Let go to cancel' : st.aimHit === 'stack' ? 'On the stack!' : st.aimHit === 'enemy' ? 'On target!' : st.aimHit === 'mate' ? 'Pass' : '';
-      const cls = st.cancelArmed ? 'cancel' : st.aimHit || '';
-      this._set('aimTip', tip + cls, () => { e.aimTip.textContent = tip; e.aimTip.className = tip ? 'on ' + cls : ''; });
+      const tip = st.cancelArmed ? 'Let go to cancel' : st.aimHit === 'stack' ? 'On the stack' : st.aimHit === 'enemy' ? 'On target' : st.aimHit === 'mate' ? 'Pass' : 'Aim';
+      const ready = !st.cancelArmed && (st.pulse || 0) > 0.88;
+      const cls = (st.cancelArmed ? 'cancel' : st.aimHit || '') + (ready ? ' ready' : '');
+      if (!this.tipsLeft) { try { this.tipsLeft = 6 - (+localStorage.getItem('sg_pulse_tip') || 0); } catch (_) { this.tipsLeft = 6; } }
+      const sub = st.cancelArmed ? '' : ready ? 'Let go now' : this.tipsLeft > 0 ? 'Let go as the ring closes' : '';
+      this._set('aimTip', tip + cls + sub, () => {
+        e.aimTip.innerHTML = tip + (sub ? `<small>${sub}</small>` : ''); e.aimTip.className = 'on ' + cls;
+      });
     } else this._set('aimTip', '', () => { if (e.aimTip) { e.aimTip.textContent = ''; e.aimTip.className = ''; } });
   }
 }
